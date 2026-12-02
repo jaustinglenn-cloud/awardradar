@@ -1,0 +1,3820 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AwardRadar - Award flight &amp; route tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <style>
+    /* ==========================================================================
+       1. Design Tokens (Crisp Aviation Gallery Light)
+       ========================================================================== */
+    :root {
+      --bg-page: #F8FAFC;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F1F5F9;
+      --border-hairline: #E2E8F0;
+      --border-strong: #CBD5E1;
+
+      --text-primary: #0F172A;
+      --text-secondary: #475569;
+
+      --accent: #0284C7;
+      --accent-hover: #0369A1;
+      --accent-soft: #F0F9FF;
+
+      /* Semantic colors reserved strictly for CPP cells and sync status */
+      --sem-green-text: #0F766E;
+      --sem-green-bg: #ECFDF5;
+      --sem-blue-text: #0284C7;
+      --sem-blue-bg: #F0F9FF;
+      --sem-amber-text: #B45309;
+      --sem-amber-bg: #FFFBEB;
+      --sem-red-text: #BE123C;
+      --sem-red-bg: #FFF1F2;
+
+      /* Strict 3-size body typography scale */
+      --text-heading: 1.25rem;   /* 20px */
+      --text-body: 0.9375rem;    /* 15px */
+      --text-sm: 0.8125rem;      /* 13px */
+
+      /* Radii & Layout */
+      --radius-sm: 6px;
+      --radius-md: 8px;
+      --radius-lg: 12px;
+      --header-height: 60px;
+      --max-width: 1360px;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      --dur: 180ms;
+    }
+
+    /* ==========================================================================
+       2. Reset & Base Typography
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 16px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: var(--text-body);
+      color: var(--text-primary);
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .text-heading {
+      font-size: var(--text-heading);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.3;
+      margin: 0;
+    }
+
+    .text-body {
+      font-size: var(--text-body);
+      font-weight: 400;
+      margin: 0;
+    }
+
+    .text-body-semibold {
+      font-size: var(--text-body);
+      font-weight: 600;
+      margin: 0;
+    }
+
+    .text-sm {
+      font-size: var(--text-sm);
+      font-weight: 400;
+      margin: 0;
+    }
+
+    .text-sm-medium {
+      font-size: var(--text-sm);
+      font-weight: 500;
+      margin: 0;
+    }
+
+    .text-sm-semibold {
+      font-size: var(--text-sm);
+      font-weight: 600;
+      margin: 0;
+    }
+
+    .text-muted {
+      color: var(--text-secondary);
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* ==========================================================================
+       3. Sticky 60px Top Navigation Bar
+       ========================================================================== */
+    .top-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      height: var(--header-height);
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .header-inner {
+      max-width: var(--max-width);
+      height: 100%;
+      margin: 0 auto;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text-primary);
+      flex-shrink: 0;
+    }
+
+    .brand-wordmark {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1;
+    }
+
+    .nav-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background-color: var(--bg-subtle);
+      padding: 4px;
+      border-radius: var(--radius-md);
+    }
+
+    .nav-tab {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      padding: 7px 14px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: background-color var(--dur) var(--ease-out), color var(--dur) var(--ease-out);
+    }
+
+    .nav-tab:hover {
+      color: var(--text-primary);
+    }
+
+    .nav-tab[aria-selected="true"] {
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    }
+
+    .nav-count {
+      font-variant-numeric: tabular-nums;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .nav-tab[aria-selected="true"] .nav-count {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .header-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    /* Clickable Sync Status Pill in Header */
+    .sync-pill {
+      appearance: none;
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-page);
+      color: var(--text-secondary);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+      transition: border-color var(--dur) var(--ease-out), background-color var(--dur) var(--ease-out);
+    }
+
+    .sync-pill:hover {
+      border-color: var(--border-strong);
+      background-color: var(--bg-subtle);
+    }
+
+    .sync-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: #94A3B8;
+      flex-shrink: 0;
+    }
+
+    .sync-pill.status-connected {
+      border-color: #A7F3D0;
+      background-color: var(--sem-green-bg);
+      color: var(--sem-green-text);
+    }
+
+    .sync-pill.status-connected .sync-dot {
+      background-color: var(--sem-green-text);
+    }
+
+    .sync-pill.status-syncing {
+      border-color: #BAE6FD;
+      background-color: var(--sem-blue-bg);
+      color: var(--sem-blue-text);
+    }
+
+    .sync-pill.status-syncing .sync-dot {
+      background-color: var(--sem-blue-text);
+    }
+
+    .sync-pill.status-error {
+      border-color: #FECDD3;
+      background-color: var(--sem-red-bg);
+      color: var(--sem-red-text);
+    }
+
+    .sync-pill.status-error .sync-dot {
+      background-color: var(--sem-red-text);
+    }
+
+    .mobile-nav-bar {
+      display: none;
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border-hairline);
+      padding: 8px 16px;
+    }
+
+    /* Buttons */
+    .btn-primary {
+      appearance: none;
+      border: none;
+      background-color: var(--accent);
+      color: #FFFFFF;
+      font-size: var(--text-sm);
+      font-weight: 600;
+      padding: 8px 16px;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: background-color var(--dur) var(--ease-out);
+    }
+
+    .btn-primary:hover {
+      background-color: var(--accent-hover);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      appearance: none;
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      padding: 7px 14px;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: background-color var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out);
+    }
+
+    .btn-secondary:hover {
+      background-color: var(--bg-subtle);
+      border-color: var(--border-strong);
+    }
+
+    .btn-ghost {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--accent);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color var(--dur) var(--ease-out);
+    }
+
+    .btn-ghost:hover {
+      background-color: var(--accent-soft);
+    }
+
+    .btn-danger {
+      appearance: none;
+      border: 1px solid #FECDD3;
+      background-color: var(--sem-red-bg);
+      color: var(--sem-red-text);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      padding: 7px 12px;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      transition: background-color var(--dur) var(--ease-out);
+    }
+
+    .btn-danger:hover {
+      background-color: #FFE4E6;
+    }
+
+    /* ==========================================================================
+       4. Main Layout & Form Controls
+       ========================================================================== */
+    .page-container {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      padding: 28px 24px 64px;
+    }
+
+    .page-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .surface {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+    }
+
+    .section-divider {
+      border: none;
+      border-top: 1px solid var(--border-hairline);
+      margin: 32px 0;
+    }
+
+    .control-select,
+    .control-input,
+    .control-textarea {
+      height: 36px;
+      padding: 0 12px;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      background-color: var(--bg-surface);
+      font-size: var(--text-sm);
+      color: var(--text-primary);
+      transition: border-color var(--dur) var(--ease-out);
+    }
+
+    .control-textarea {
+      height: auto;
+      padding: 10px 12px;
+      resize: vertical;
+      line-height: 1.5;
+    }
+
+    .control-select:hover,
+    .control-input:hover,
+    .control-textarea:hover {
+      border-color: var(--border-strong);
+    }
+
+    .control-select {
+      cursor: pointer;
+      padding-right: 28px;
+    }
+
+    .range-slider {
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .segmented-track {
+      display: inline-flex;
+      background-color: var(--bg-subtle);
+      padding: 3px;
+      border-radius: var(--radius-md);
+      height: 36px;
+      align-items: center;
+    }
+
+    .segmented-option {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      padding: 4px 11px;
+      height: 30px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color var(--dur) var(--ease-out), color var(--dur) var(--ease-out);
+    }
+
+    .segmented-option:hover {
+      color: var(--text-primary);
+    }
+
+    .segmented-option[aria-pressed="true"] {
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    }
+
+    /* Switch Toggle */
+    .switch-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--text-primary);
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    .switch-input {
+      position: relative;
+      appearance: none;
+      width: 34px;
+      height: 20px;
+      background-color: var(--border-strong);
+      border-radius: 999px;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color var(--dur) var(--ease-out);
+    }
+
+    .switch-input::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 16px;
+      height: 16px;
+      background-color: #FFFFFF;
+      border-radius: 50%;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.15);
+      transition: transform var(--dur) var(--ease-out);
+    }
+
+    .switch-input:checked {
+      background-color: var(--accent);
+    }
+
+    .switch-input:checked::after {
+      transform: translateX(14px);
+    }
+
+    /* ==========================================================================
+       5. TAB 1: DEALS WORKSPACE
+       ========================================================================== */
+    .filter-toolbar {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px 16px;
+    }
+
+    .filter-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .filter-label {
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .summary-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+      padding: 0 2px;
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+    }
+
+    .table-wrap {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      overflow-x: auto;
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+
+    .data-table thead th {
+      background-color: var(--bg-page);
+      border-bottom: 1px solid var(--border-hairline);
+      padding: 12px 14px;
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .data-table thead th:first-child {
+      padding-left: 18px;
+    }
+
+    .data-table thead th:last-child {
+      padding-right: 18px;
+    }
+
+    .data-table tbody tr {
+      border-bottom: 1px solid var(--border-hairline);
+      transition: background-color var(--dur) var(--ease-out);
+    }
+
+    .data-table tbody tr:last-child {
+      border-bottom: none;
+    }
+
+    .deals-table tbody tr {
+      cursor: pointer;
+    }
+
+    .deals-table tbody tr:hover {
+      background-color: #F8FAFC;
+    }
+
+    .deals-table tbody tr.is-selected {
+      background-color: var(--accent-soft);
+    }
+
+    .data-table tbody td {
+      padding: 14px;
+      vertical-align: middle;
+      font-size: var(--text-body);
+    }
+
+    .data-table tbody td:first-child {
+      padding-left: 18px;
+    }
+
+    .data-table tbody td:last-child {
+      padding-right: 18px;
+    }
+
+    .cell-main {
+      font-size: var(--text-body);
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .cell-sub {
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    /* Semantic CPP & Sync Status Cells */
+    .status-cell {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: var(--radius-sm);
+      font-size: var(--text-sm);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .sem-green {
+      color: var(--sem-green-text);
+      background-color: var(--sem-green-bg);
+    }
+
+    .sem-blue {
+      color: var(--sem-blue-text);
+      background-color: var(--sem-blue-bg);
+    }
+
+    .sem-amber {
+      color: var(--sem-amber-text);
+      background-color: var(--sem-amber-bg);
+    }
+
+    .sem-red {
+      color: var(--sem-red-text);
+      background-color: var(--sem-red-bg);
+    }
+
+    .sem-neutral {
+      color: var(--text-secondary);
+      background-color: var(--bg-subtle);
+    }
+
+    .empty-state {
+      padding: 56px 24px;
+      text-align: center;
+      color: var(--text-secondary);
+    }
+
+    /* ==========================================================================
+       6. Slide-Over Deal Inspector Drawer
+       ========================================================================== */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(15, 23, 42, 0.35);
+      z-index: 50;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--dur) var(--ease-out);
+    }
+
+    .drawer-backdrop.is-open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .detail-drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: min(560px, 100vw);
+      background-color: var(--bg-surface);
+      border-left: 1px solid var(--border-hairline);
+      z-index: 60;
+      transform: translateX(100%);
+      transition: transform 220ms var(--ease-out);
+      display: flex;
+      flex-direction: column;
+      box-shadow: -12px 0 32px rgba(15, 23, 42, 0.12);
+    }
+
+    .detail-drawer.is-open {
+      transform: translateX(0);
+    }
+
+    .drawer-header {
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .drawer-body {
+      padding: 24px;
+      overflow-y: auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .drawer-section {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-bottom: 22px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .drawer-section:last-child {
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    .formula-box {
+      background-color: var(--bg-page);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      font-size: var(--text-sm);
+      font-variant-numeric: tabular-nums;
+      color: var(--text-primary);
+    }
+
+    .icon-close-btn {
+      appearance: none;
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-surface);
+      color: var(--text-secondary);
+      width: 34px;
+      height: 34px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background-color var(--dur) var(--ease-out), color var(--dur) var(--ease-out);
+    }
+
+    .icon-close-btn:hover {
+      background-color: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .ext-links-inline {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .ext-link-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 11px;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      text-decoration: none;
+      font-size: var(--text-sm);
+      font-weight: 500;
+      transition: border-color var(--dur) var(--ease-out), background-color var(--dur) var(--ease-out), color var(--dur) var(--ease-out);
+    }
+
+    .ext-link-pill:hover {
+      border-color: var(--accent);
+      background-color: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .chart-box {
+      position: relative;
+      background-color: var(--bg-page);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      padding: 12px 12px 8px;
+    }
+
+    .chart-tooltip {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      padding: 6px 10px;
+      font-size: var(--text-sm);
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+    }
+
+    .matrix-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+
+    .matrix-cell {
+      appearance: none;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      padding: 7px 4px;
+      text-align: center;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      background-color: var(--bg-surface);
+      transition: border-color var(--dur) var(--ease-out);
+    }
+
+    .matrix-cell:hover {
+      border-color: var(--accent);
+    }
+
+    .matrix-cell.is-active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .matrix-cell.tier-green {
+      background-color: var(--sem-green-bg);
+      color: var(--sem-green-text);
+    }
+
+    .matrix-cell.tier-amber {
+      background-color: var(--sem-amber-bg);
+      color: var(--sem-amber-text);
+    }
+
+    .matrix-cell.tier-neutral {
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+    }
+
+    /* ==========================================================================
+       7. TAB 2: ROUTES (Map + Builder + Tracked Routes)
+       ========================================================================== */
+    .routes-top-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 60%) minmax(360px, 40%);
+      gap: 24px;
+      align-items: start;
+      margin-bottom: 32px;
+    }
+
+    .map-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .map-status-bar {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-hairline);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .map-canvas {
+      width: 100%;
+      height: 540px;
+      background-color: #EBF0F5;
+      z-index: 1;
+    }
+
+    .map-footer-bar {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border-hairline);
+      background-color: var(--bg-page);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+    }
+
+    .leaflet-tooltip.airport-label {
+      background-color: rgba(255, 255, 255, 0.96);
+      border: 1px solid var(--border-hairline);
+      border-radius: 4px;
+      color: var(--text-primary);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 2px 7px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+
+    .builder-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .field-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      position: relative;
+    }
+
+    .field-label {
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .airport-pair-row {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 8px;
+      align-items: end;
+    }
+
+    .swap-btn {
+      height: 36px;
+      width: 36px;
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-surface);
+      color: var(--text-secondary);
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color var(--dur) var(--ease-out), color var(--dur) var(--ease-out);
+    }
+
+    .swap-btn:hover {
+      background-color: var(--bg-subtle);
+      color: var(--accent);
+    }
+
+    .autocomplete-list {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      margin-top: 4px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
+      max-height: 220px;
+      overflow-y: auto;
+      z-index: 30;
+    }
+
+    .autocomplete-list[hidden] {
+      display: none;
+    }
+
+    .autocomplete-item {
+      padding: 9px 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid var(--bg-subtle);
+      font-size: var(--text-sm);
+    }
+
+    .autocomplete-item:last-child {
+      border-bottom: none;
+    }
+
+    .autocomplete-item:hover {
+      background-color: var(--accent-soft);
+    }
+
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .nearby-box {
+      background-color: var(--bg-page);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .checkbox-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+    }
+
+    .checkbox-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: var(--text-sm);
+      cursor: pointer;
+    }
+
+    .sweetspot-note {
+      background-color: var(--bg-page);
+      border-left: 3px solid var(--accent);
+      padding: 9px 12px;
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      font-size: var(--text-sm);
+    }
+
+    .release-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-hairline);
+    }
+
+    /* ==========================================================================
+       8. TAB 3 & TAB 4 PANELS
+       ========================================================================== */
+    .two-col-layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 28px;
+      align-items: start;
+    }
+
+    .panel-block {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .wallet-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px 20px;
+    }
+
+    .wallet-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .wallet-input {
+      width: 124px;
+      text-align: right;
+    }
+
+    .input-with-btn {
+      display: flex;
+      gap: 8px;
+    }
+
+    .input-with-btn .control-input {
+      flex: 1;
+    }
+
+    .bookmarklet-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 16px;
+      background-color: var(--accent-soft);
+      border: 1px dashed var(--accent);
+      color: var(--accent);
+      border-radius: var(--radius-md);
+      font-size: var(--text-sm);
+      font-weight: 600;
+      text-decoration: none;
+      cursor: grab;
+    }
+
+    /* ==========================================================================
+       9. Modals & Toast Notifications
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(15, 23, 42, 0.45);
+      z-index: 70;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop[hidden] {
+      display: none;
+    }
+
+    .modal-dialog {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      width: 100%;
+      max-width: 560px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-hairline);
+    }
+
+    .toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 380px;
+    }
+
+    .toast-item {
+      background-color: var(--text-primary);
+      color: #FFFFFF;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      font-size: var(--text-sm);
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.2);
+    }
+
+    /* ==========================================================================
+       10. Responsive Breakpoints
+       ========================================================================== */
+    @media (max-width: 1080px) {
+      .routes-top-grid,
+      .two-col-layout {
+        grid-template-columns: 1fr;
+      }
+
+      .map-canvas {
+        height: 420px;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .header-inner {
+        padding: 0 16px;
+      }
+
+      .header-inner .nav-tabs {
+        display: none;
+      }
+
+      .mobile-nav-bar {
+        display: block;
+      }
+
+      .mobile-nav-bar .nav-tabs {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+      }
+
+      .mobile-nav-bar .nav-tab {
+        justify-content: center;
+        padding: 7px 4px;
+      }
+
+      .page-container {
+        padding: 20px 16px 48px;
+      }
+
+      .airport-pair-row,
+      .form-grid-2,
+      .wallet-grid,
+      .release-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .swap-btn {
+        width: 100%;
+      }
+
+      .matrix-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ========================================================================
+       Sticky 60px Top Navigation Bar
+       ======================================================================== -->
+  <header class="top-header">
+    <div class="header-inner">
+      <a href="#" class="brand" id="brandHomeLink" aria-label="AwardRadar home">
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+          <circle cx="11" cy="11" r="9.25" stroke="#0284C7" stroke-width="1.5" stroke-opacity="0.25"/>
+          <path d="M11 1.75A9.25 9.25 0 0 1 20.25 11" stroke="#0284C7" stroke-width="1.75" stroke-linecap="round"/>
+          <path d="M11 5.75A5.25 5.25 0 0 1 16.25 11" stroke="#0284C7" stroke-width="1.75" stroke-linecap="round"/>
+          <circle cx="11" cy="11" r="2.2" fill="#0284C7"/>
+        </svg>
+        <span class="brand-wordmark">AwardRadar</span>
+      </a>
+
+      <nav class="nav-tabs" role="tablist" aria-label="Main navigation">
+        <button type="button" class="nav-tab" role="tab" data-tab="deals" aria-selected="true">Deals</button>
+        <button type="button" class="nav-tab" role="tab" data-tab="routes" aria-selected="false">
+          Routes <span class="nav-count" id="routesCountDesktop">2</span>
+        </button>
+        <button type="button" class="nav-tab" role="tab" data-tab="wallet" aria-selected="false">
+          Wallet &amp; Bonuses <span class="nav-count" id="alertsCountDesktop">0</span>
+        </button>
+        <button type="button" class="nav-tab" role="tab" data-tab="tools" aria-selected="false">Tools</button>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="sync-pill" id="headerSyncPill" title="Open Apps Script sync settings">
+          <span class="sync-dot"></span>
+          <span id="headerSyncLabel">Local Only</span>
+        </button>
+        <button type="button" class="btn-primary" id="openLogModalBtn">+ Log deal</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile Navigation Bar -->
+  <div class="mobile-nav-bar">
+    <nav class="nav-tabs" role="tablist" aria-label="Mobile navigation">
+      <button type="button" class="nav-tab" role="tab" data-tab="deals" aria-selected="true">Deals</button>
+      <button type="button" class="nav-tab" role="tab" data-tab="routes" aria-selected="false">
+        Routes <span class="nav-count" id="routesCountMobile">2</span>
+      </button>
+      <button type="button" class="nav-tab" role="tab" data-tab="wallet" aria-selected="false">
+        Wallet <span class="nav-count" id="alertsCountMobile">0</span>
+      </button>
+      <button type="button" class="nav-tab" role="tab" data-tab="tools" aria-selected="false">Tools</button>
+    </nav>
+  </div>
+
+  <!-- ========================================================================
+       TAB 1: DEALS
+       ======================================================================== -->
+  <main id="tabDeals" class="page-container">
+    <div class="page-header">
+      <div>
+        <h1 class="text-heading">Award flight deals</h1>
+        <p class="text-sm text-muted" style="margin-top: 4px;">Saver availability evaluated against your points wallet, active transfer bonuses, and 12-month baselines.</p>
+      </div>
+      <span class="text-sm text-muted tabular-nums" id="lastSyncedHeader">Last synced: Local only</span>
+    </div>
+
+    <section class="filter-toolbar" aria-label="Deal filters">
+      <div class="filter-row">
+        <div class="filter-group">
+          <label for="filterOrigin" class="filter-label">Departure</label>
+          <select id="filterOrigin" class="control-select">
+            <option value="ALL">All airports</option>
+            <option value="DFW">DFW (+ nearby)</option>
+            <option value="DAL">DAL</option>
+            <option value="LAX">LAX (+ nearby)</option>
+            <option value="JFK">JFK (+ nearby)</option>
+            <option value="ORD">ORD</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label for="filterProgram" class="filter-label">Program</label>
+          <select id="filterProgram" class="control-select">
+            <option value="ALL">All programs</option>
+            <option value="Chase Ultimate Rewards">Chase Ultimate Rewards</option>
+            <option value="Amex Membership Rewards">Amex Membership Rewards</option>
+            <option value="Capital One Miles">Capital One Miles</option>
+            <option value="Bilt Rewards">Bilt Rewards</option>
+            <option value="American AAdvantage">American AAdvantage</option>
+            <option value="Flying Blue">Flying Blue</option>
+            <option value="Aeroplan">Aeroplan</option>
+            <option value="Virgin Atlantic">Virgin Atlantic</option>
+            <option value="Iberia Plus">Iberia Plus</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <span class="filter-label">Cabin</span>
+          <div class="segmented-track" role="group" aria-label="Cabin filter">
+            <button type="button" class="segmented-option" data-cabin="ALL" aria-pressed="true">All</button>
+            <button type="button" class="segmented-option" data-cabin="Economy" aria-pressed="false">Economy</button>
+            <button type="button" class="segmented-option" data-cabin="Premium Economy" aria-pressed="false">Premium</button>
+            <button type="button" class="segmented-option" data-cabin="Business" aria-pressed="false">Business</button>
+            <button type="button" class="segmented-option" data-cabin="First" aria-pressed="false">First</button>
+          </div>
+        </div>
+
+        <div class="filter-group">
+          <label for="filterMinCpp" class="filter-label tabular-nums" id="minCppLabel">Min CPP: 1.0¢</label>
+          <input type="range" id="filterMinCpp" class="range-slider" style="width: 100px;" min="1.0" max="5.0" step="0.1" value="1.0">
+        </div>
+      </div>
+
+      <div class="filter-row" style="padding-top: 10px; border-top: 1px solid var(--border-hairline);">
+        <label class="switch-label">
+          <input type="checkbox" id="toggleAffordable" class="switch-input">
+          <span>Affordable now</span>
+        </label>
+
+        <label class="switch-label">
+          <input type="checkbox" id="toggleBonuses" class="switch-input" checked>
+          <span>Apply transfer bonuses</span>
+        </label>
+
+        <div class="filter-group" style="flex: 1; min-width: 180px;">
+          <input type="search" id="filterSearch" class="control-input" style="width: 100%;" placeholder="Search destination, airline, or program">
+        </div>
+
+        <div class="filter-group">
+          <label for="filterSort" class="filter-label">Sort</label>
+          <select id="filterSort" class="control-select">
+            <option value="cpp_desc">Best CPP</option>
+            <option value="points_asc">Lowest points</option>
+            <option value="date_asc">Soonest date</option>
+          </select>
+        </div>
+
+        <button type="button" class="btn-ghost" id="resetFiltersBtn" hidden>Reset</button>
+      </div>
+    </section>
+
+    <div class="summary-strip">
+      <span id="dealsSummaryText" class="tabular-nums">Showing 0 deals</span>
+      <span>Click any row to inspect 12-month history, flexible dates, and wallet math</span>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table deals-table">
+        <thead>
+          <tr>
+            <th>Route</th>
+            <th>Airline &amp; program</th>
+            <th>Cabin</th>
+            <th>Points</th>
+            <th>Taxes</th>
+            <th>Cash baseline</th>
+            <th>CPP</th>
+            <th>Dates</th>
+            <th>Seats</th>
+          </tr>
+        </thead>
+        <tbody id="dealsTableBody"></tbody>
+      </table>
+      <div class="empty-state" id="dealsEmptyState" hidden>
+        <p class="text-body" style="margin-bottom: 12px;">No award deals match your current filters.</p>
+        <button type="button" class="btn-secondary" id="emptyResetBtn">Reset filters</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- ========================================================================
+       TAB 2: ROUTES (Interactive World Map + Builder + Tracked Routes)
+       ======================================================================== -->
+  <section id="tabRoutes" class="page-container" hidden aria-label="Routes and interactive map">
+    <div class="page-header">
+      <div>
+        <h1 class="text-heading">Route tracker &amp; release windows</h1>
+        <p class="text-sm text-muted" style="margin-top: 4px;">Click departure and arrival airports on the map or search by IATA code, expand nearby co-terminals, and set drop alert rules.</p>
+      </div>
+    </div>
+
+    <div class="routes-top-grid">
+      <div class="map-card">
+        <div class="map-status-bar">
+          <div style="display: inline-flex; align-items: center; gap: 8px;">
+            <span class="text-sm-medium text-muted">Map click sets:</span>
+            <div class="segmented-track" role="group" aria-label="Map click mode">
+              <button type="button" class="segmented-option" id="modeDepartureBtn" aria-pressed="true">Departure</button>
+              <button type="button" class="segmented-option" id="modeArrivalBtn" aria-pressed="false">Arrival</button>
+            </div>
+          </div>
+          <button type="button" class="btn-secondary" id="resetMapViewBtn">Reset world view</button>
+        </div>
+
+        <div id="routeMap" class="map-canvas" aria-label="Interactive airport map"></div>
+
+        <div class="map-footer-bar">
+          <span id="mapSelectionStatus" class="tabular-nums">Click any airport marker to set departure or arrival.</span>
+          <span id="mapDistanceStatus" class="tabular-nums text-sm-semibold" style="color: var(--text-primary);"></span>
+        </div>
+      </div>
+
+      <div class="builder-card">
+        <h2 class="text-heading">Route builder</h2>
+
+        <form id="routeBuilderForm" style="display: flex; flex-direction: column; gap: 14px;">
+          <div class="airport-pair-row">
+            <div class="field-stack">
+              <label for="rbOriginInput" class="field-label">Departure</label>
+              <input type="text" id="rbOriginInput" class="control-input tabular-nums" placeholder="e.g. DFW or Dallas" autocomplete="off">
+              <div id="rbOriginList" class="autocomplete-list" hidden></div>
+            </div>
+
+            <button type="button" class="swap-btn" id="swapAirportsBtn" title="Swap airports" aria-label="Swap departure and arrival">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M3 5.5h10M10.5 3L13 5.5 10.5 8M13 10.5H3M5.5 8L3 10.5 5.5 13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+
+            <div class="field-stack">
+              <label for="rbDestInput" class="field-label">Arrival</label>
+              <input type="text" id="rbDestInput" class="control-input tabular-nums" placeholder="e.g. MXP or Milan" autocomplete="off">
+              <div id="rbDestList" class="autocomplete-list" hidden></div>
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field-stack">
+              <label for="rbDepartDate" class="field-label">Target travel date</label>
+              <input type="date" id="rbDepartDate" class="control-input tabular-nums" value="2027-09-12" required>
+            </div>
+            <div class="field-stack">
+              <label for="rbCabin" class="field-label">Cabin preference</label>
+              <select id="rbCabin" class="control-select">
+                <option value="Any">Any</option>
+                <option value="Economy">Economy</option>
+                <option value="Premium Economy">Premium Economy</option>
+                <option value="Business" selected>Business</option>
+                <option value="First">First</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="nearby-box">
+            <label class="switch-label">
+              <input type="checkbox" id="rbIncludeNearby" class="switch-input" checked>
+              <span>Include nearby airports</span>
+            </label>
+            <div id="rbNearbyCheckboxes" style="display: flex; flex-direction: column; gap: 8px;"></div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field-stack">
+              <label for="rbMaxPoints" class="field-label">Max points (per person)</label>
+              <input type="number" id="rbMaxPoints" class="control-input tabular-nums" value="70000" min="5000" step="1000" required>
+            </div>
+            <div class="field-stack">
+              <label for="rbMinCpp" class="field-label">Min CPP (¢)</label>
+              <input type="number" id="rbMinCpp" class="control-input tabular-nums" value="2.5" min="1.0" max="10.0" step="0.1" required>
+            </div>
+          </div>
+
+          <label class="switch-label">
+            <input type="checkbox" id="rbAlertEnabled" class="switch-input" checked>
+            <span>Drop alerts enabled</span>
+          </label>
+
+          <button type="submit" class="btn-primary" style="width: 100%;">Save tracked route</button>
+        </form>
+
+        <div style="display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border-hairline);">
+          <span class="text-sm-semibold">Search this corridor now</span>
+          <div class="ext-links-inline" id="draftLinksInline"></div>
+        </div>
+      </div>
+    </div>
+
+    <div style="display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 14px;">
+      <h2 class="text-heading">Tracked routes</h2>
+      <span class="text-sm text-muted tabular-nums" id="trackedRoutesSummary">2 saved routes</span>
+    </div>
+    <div id="trackedRoutesList" style="display: flex; flex-direction: column; gap: 14px;"></div>
+  </section>
+
+  <!-- ========================================================================
+       TAB 3: WALLET & BONUSES
+       ======================================================================== -->
+  <section id="tabWallet" class="page-container" hidden aria-label="Points wallet, transfer bonuses, and drop alerts">
+    <div class="page-header">
+      <div>
+        <h1 class="text-heading">Points wallet &amp; transfer bonuses</h1>
+        <p class="text-sm text-muted" style="margin-top: 4px;">Keep balances and active transfer bonuses updated to filter affordable deals and calculate live CPP.</p>
+      </div>
+      <span class="text-body-semibold tabular-nums" id="walletTotalSummary">Total balance: 0 pts</span>
+    </div>
+
+    <div class="two-col-layout">
+      <div class="panel-block">
+        <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;">
+          <div>
+            <h2 class="text-heading">Personal points wallet</h2>
+            <p class="text-sm text-muted" style="margin-top: 4px;">Update balances and click Save wallet to sync with your Google Sheet.</p>
+          </div>
+          <button type="button" class="btn-primary" id="saveWalletBtn">Save wallet</button>
+        </div>
+
+        <div id="walletCurrenciesList" class="wallet-grid"></div>
+      </div>
+
+      <div class="panel-block">
+        <div>
+          <h2 class="text-heading">Active transfer bonuses</h2>
+          <p class="text-sm text-muted" style="margin-top: 4px;">Toggle bonuses on or off to recalculate effective points and sync to your Sheet.</p>
+        </div>
+
+        <div class="table-wrap" style="border-radius: var(--radius-md);">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Transfer path</th>
+                <th>Bonus</th>
+                <th>Expires</th>
+                <th style="text-align: right;">Active</th>
+              </tr>
+            </thead>
+            <tbody id="bonusesTableBody"></tbody>
+          </table>
+        </div>
+
+        <form id="addBonusForm" style="display: grid; grid-template-columns: 1fr 1fr 78px auto; gap: 8px; align-items: end; padding-top: 8px;">
+          <div class="field-stack">
+            <label for="abFrom" class="field-label">Bank</label>
+            <select id="abFrom" class="control-select">
+              <option value="Chase Ultimate Rewards">Chase UR</option>
+              <option value="Amex Membership Rewards">Amex MR</option>
+              <option value="Capital One Miles">Capital One</option>
+              <option value="Bilt Rewards">Bilt</option>
+            </select>
+          </div>
+          <div class="field-stack">
+            <label for="abTo" class="field-label">Partner</label>
+            <select id="abTo" class="control-select">
+              <option value="Flying Blue">Flying Blue</option>
+              <option value="Aeroplan">Aeroplan</option>
+              <option value="Virgin Atlantic">Virgin Atlantic</option>
+              <option value="Iberia Plus">Iberia Plus</option>
+              <option value="British Airways Avios">Avios</option>
+              <option value="Lifemiles">Lifemiles</option>
+            </select>
+          </div>
+          <div class="field-stack">
+            <label for="abPercent" class="field-label">Bonus %</label>
+            <input type="number" id="abPercent" class="control-input tabular-nums" value="20" min="5" max="100" step="5" required>
+          </div>
+          <button type="submit" class="btn-secondary" style="height: 36px;">+ Add bonus</button>
+        </form>
+      </div>
+    </div>
+
+    <hr class="section-divider">
+
+    <div class="page-header" style="margin-bottom: 14px;">
+      <div>
+        <h2 class="text-heading">Triggered drop alerts inbox</h2>
+        <p class="text-sm text-muted" style="margin-top: 4px;">Deals currently meeting your tracked route max points budget or minimum target CPP.</p>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+        <button type="button" class="btn-secondary" id="testNotifBtn">Test browser notification</button>
+        <button type="button" class="btn-secondary" id="copyDigestBtn">Copy alert digest</button>
+      </div>
+    </div>
+
+    <div id="alertsInboxList" style="display: flex; flex-direction: column; gap: 12px;"></div>
+  </section>
+
+  <!-- ========================================================================
+       TAB 4: TOOLS (Apps Script Live Sync + CPP Calculator + Bookmarklet)
+       ======================================================================== -->
+  <section id="tabTools" class="page-container" hidden aria-label="Apps Script sync, calculator, and bookmarklet tools">
+    <div class="page-header">
+      <div>
+        <h1 class="text-heading">Tools &amp; live sheet sync</h1>
+        <p class="text-sm text-muted" style="margin-top: 4px;">Connect your Google Apps Script Web App for two-way persistence with AwardRadar DB.</p>
+      </div>
+      <button type="button" class="btn-danger" id="resetDemoDataBtn">Reset demo data</button>
+    </div>
+
+    <div class="two-col-layout">
+      <!-- Embedded Google Apps Script Two-Way Live Sync Panel -->
+      <div class="panel-block" id="syncPanel">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+          <div>
+            <h2 class="text-heading">Google Apps Script live sync</h2>
+            <p class="text-sm text-muted" style="margin-top: 4px;">Stored locally in your browser. Never committed to your public repo.</p>
+          </div>
+          <span id="toolsSyncBadge" class="status-cell sem-neutral">Local Only</span>
+        </div>
+
+        <div class="field-stack">
+          <label for="gasUrlInput" class="field-label">Apps Script Web App URL (/exec)</label>
+          <input type="url" id="gasUrlInput" class="control-input" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off">
+        </div>
+
+        <div class="field-stack">
+          <label for="gasTokenInput" class="field-label">API Token (optional, matches Script Properties API_TOKEN)</label>
+          <div class="input-with-btn">
+            <input type="password" id="gasTokenInput" class="control-input" placeholder="Enter your API token" autocomplete="off">
+            <button type="button" class="btn-secondary" id="toggleTokenVisBtn">Show</button>
+          </div>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px;">
+          <button type="button" class="btn-primary" id="saveConnectBtn">Save &amp; Connect</button>
+          <button type="button" class="btn-secondary" id="pullSheetBtn">Pull from Sheet</button>
+          <button type="button" class="btn-secondary" id="runGmailSyncBtn">Run Gmail Alert Sync</button>
+          <button type="button" class="btn-danger" id="disconnectSyncBtn">Disconnect / Local Only</button>
+        </div>
+
+        <div class="text-sm text-muted tabular-nums" id="toolsLastSyncedText">Last synced: Not connected</div>
+      </div>
+
+      <!-- Standalone CPP & Transfer Bonus Calculator -->
+      <div class="panel-block">
+        <div>
+          <h2 class="text-heading">Redemption &amp; transfer bonus calculator</h2>
+          <p class="text-sm text-muted" style="margin-top: 4px;">Compare points plus taxes against cash fares with active transfer bonuses.</p>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field-stack">
+            <label for="calcCash" class="field-label">Cash price per ticket ($)</label>
+            <input type="number" id="calcCash" class="control-input tabular-nums" value="3450" min="0" step="10">
+          </div>
+          <div class="field-stack">
+            <label for="calcTaxes" class="field-label">Taxes &amp; fees per ticket ($)</label>
+            <input type="number" id="calcTaxes" class="control-input tabular-nums" value="218" min="0" step="1">
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field-stack">
+            <label for="calcPoints" class="field-label">Award points per ticket</label>
+            <input type="number" id="calcPoints" class="control-input tabular-nums" value="60000" min="100" step="500">
+          </div>
+          <div class="field-stack">
+            <label for="calcPax" class="field-label">Passengers</label>
+            <input type="number" id="calcPax" class="control-input tabular-nums" value="2" min="1" max="9" step="1">
+          </div>
+        </div>
+
+        <div class="field-stack">
+          <label for="calcBonusSelect" class="field-label">Apply active transfer bonus</label>
+          <select id="calcBonusSelect" class="control-select"></select>
+        </div>
+
+        <div class="formula-box" style="display: flex; flex-direction: column; gap: 8px;">
+          <div style="display: flex; align-items: center; justify-content: space-between;">
+            <span class="text-body-semibold tabular-nums" id="calcCppHeadline">5.39¢/pt</span>
+            <span id="calcVerdictBadge" class="status-cell sem-green">Sweet spot</span>
+          </div>
+          <div class="text-sm text-muted tabular-nums" id="calcDetailLine"></div>
+        </div>
+      </div>
+    </div>
+
+    <hr class="section-divider">
+
+    <div class="two-col-layout">
+      <div class="panel-block">
+        <div>
+          <h2 class="text-heading">1-click deal logger bookmarklet</h2>
+          <p class="text-sm text-muted" style="margin-top: 4px;">Drag this link to your bookmarks bar. Click it while viewing Google Flights, Seats.aero, or PointsYeah to open AwardRadar pre-filled.</p>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px;">
+          <a id="bookmarkletAnchor" href="#" class="bookmarklet-link" draggable="true">Log to AwardRadar</a>
+          <button type="button" class="btn-secondary" id="copyBookmarkletBtn">Copy bookmarklet code</button>
+        </div>
+      </div>
+
+      <div class="panel-block">
+        <div>
+          <h2 class="text-heading">Quick paste &amp; parse</h2>
+          <p class="text-sm text-muted" style="margin-top: 4px;">Paste a flight snippet to extract route, points, taxes, cash baseline, and cabin.</p>
+        </div>
+        <textarea id="quickPasteInput" class="control-textarea" rows="3" placeholder="Example: DFW to MXP Sep 12 2027 50,000 Flying Blue pts + $215 taxes, cash $3,400 Business"></textarea>
+        <div style="display: flex; justify-content: flex-end;">
+          <button type="button" class="btn-primary" id="parsePasteBtn">Parse &amp; log</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================================
+       Slide-Over Deal Inspector Drawer
+       ======================================================================== -->
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="detail-drawer" id="detailDrawer" aria-label="Deal inspector">
+    <div class="drawer-header">
+      <div>
+        <h2 class="text-heading tabular-nums" id="drawerTitle">DFW -> MXP</h2>
+        <p class="text-sm text-muted" id="drawerSubtitle" style="margin-top: 4px;"></p>
+      </div>
+      <button type="button" class="icon-close-btn" id="closeDrawerBtn" aria-label="Close inspector">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </aside>
+
+  <!-- ========================================================================
+       Log Deal Modal
+       ======================================================================== -->
+  <div class="modal-backdrop" id="logDealBackdrop" hidden role="dialog" aria-modal="true" aria-labelledby="logModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 class="text-heading" id="logModalTitle">Log award deal</h2>
+        <button type="button" class="icon-close-btn" id="closeLogModalBtn" aria-label="Close modal">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <form id="logDealForm" style="display: flex; flex-direction: column; gap: 14px;">
+        <div class="form-grid-2">
+          <div class="field-stack">
+            <label for="ldOrigin" class="field-label">Origin IATA</label>
+            <input type="text" id="ldOrigin" class="control-input tabular-nums" placeholder="DFW" maxlength="3" required>
+          </div>
+          <div class="field-stack">
+            <label for="ldDest" class="field-label">Destination IATA</label>
+            <input type="text" id="ldDest" class="control-input tabular-nums" placeholder="MXP" maxlength="3" required>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field-stack">
+            <label for="ldAirline" class="field-label">Operating airline</label>
+            <input type="text" id="ldAirline" class="control-input" placeholder="Air France" required>
+          </div>
+          <div class="field-stack">
+            <label for="ldDate" class="field-label">Dates</label>
+            <input type="text" id="ldDate" class="control-input tabular-nums" value="2027-09-12" placeholder="2027-09-12 or Sep 12" required>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field-stack">
+            <label for="ldCabin" class="field-label">Cabin</label>
+            <select id="ldCabin" class="control-select">
+              <option value="Economy">Economy</option>
+              <option value="Premium Economy">Premium Economy</option>
+              <option value="Business" selected>Business</option>
+              <option value="First">First</option>
+            </select>
+          </div>
+          <div class="field-stack">
+            <label for="ldProgram" class="field-label">Booking program</label>
+            <select id="ldProgram" class="control-select">
+              <option value="Flying Blue">Flying Blue</option>
+              <option value="Aeroplan">Aeroplan</option>
+              <option value="Virgin Atlantic">Virgin Atlantic</option>
+              <option value="Iberia Plus">Iberia Plus</option>
+              <option value="American AAdvantage">American AAdvantage</option>
+              <option value="United MileagePlus">United MileagePlus</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid-2" style="grid-template-columns: 1fr 1fr 1fr 80px;">
+          <div class="field-stack">
+            <label for="ldPoints" class="field-label">Points</label>
+            <input type="number" id="ldPoints" class="control-input tabular-nums" value="55000" min="100" step="100" required>
+          </div>
+          <div class="field-stack">
+            <label for="ldTaxes" class="field-label">Taxes ($)</label>
+            <input type="number" id="ldTaxes" class="control-input tabular-nums" value="215" min="0" step="0.01" required>
+          </div>
+          <div class="field-stack">
+            <label for="ldCash" class="field-label">Cash ($)</label>
+            <input type="number" id="ldCash" class="control-input tabular-nums" value="3400" min="1" step="1" required>
+          </div>
+          <div class="field-stack">
+            <label for="ldSeats" class="field-label">Seats</label>
+            <input type="number" id="ldSeats" class="control-input tabular-nums" value="2" min="1" max="9" required>
+          </div>
+        </div>
+
+        <div class="formula-box" style="display: flex; align-items: center; justify-content: space-between;">
+          <span class="text-sm text-muted">Calculated value (before transfer bonus)</span>
+          <span id="ldPreviewCpp" class="status-cell sem-green">5.79¢/pt</span>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" id="cancelLogModalBtn">Cancel</button>
+          <button type="submit" class="btn-primary">Save deal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script>
+    /* ==========================================================================
+       AwardRadar Application & Embedded Google Apps Script Two-Way Sync Bridge
+       ========================================================================== */
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'awardradar_v4_state';
+      const GAS_URL_KEY = 'awardradar_gas_url';
+      const GAS_TOKEN_KEY = 'awardradar_gas_token';
+
+      /* ------------------------------------------------------------------------
+         1. 116-Airport Dataset + Nearby Co-Terminals + Transfer Partners
+         ------------------------------------------------------------------------ */
+      const AIRPORTS = [
+        // North America
+        { iata: 'DFW', name: 'Dallas/Fort Worth Intl', city: 'Dallas', region: 'US', lat: 32.8998, lng: -97.0403 },
+        { iata: 'DAL', name: 'Dallas Love Field', city: 'Dallas', region: 'US', lat: 32.8471, lng: -96.8518 },
+        { iata: 'AUS', name: 'Austin-Bergstrom Intl', city: 'Austin', region: 'US', lat: 30.1975, lng: -97.6664 },
+        { iata: 'IAH', name: 'George Bush Intercontinental', city: 'Houston', region: 'US', lat: 29.9902, lng: -95.3368 },
+        { iata: 'HOU', name: 'William P. Hobby', city: 'Houston', region: 'US', lat: 29.6454, lng: -95.2789 },
+        { iata: 'LAX', name: 'Los Angeles Intl', city: 'Los Angeles', region: 'US', lat: 33.9416, lng: -118.4085 },
+        { iata: 'LGB', name: 'Long Beach Airport', city: 'Long Beach', region: 'US', lat: 33.8177, lng: -118.1516 },
+        { iata: 'BUR', name: 'Hollywood Burbank', city: 'Burbank', region: 'US', lat: 34.2007, lng: -118.3587 },
+        { iata: 'SNA', name: 'John Wayne Airport', city: 'Santa Ana', region: 'US', lat: 33.6757, lng: -117.8682 },
+        { iata: 'JFK', name: 'John F. Kennedy Intl', city: 'New York', region: 'US', lat: 40.6413, lng: -73.7781 },
+        { iata: 'EWR', name: 'Newark Liberty Intl', city: 'Newark', region: 'US', lat: 40.6895, lng: -74.1745 },
+        { iata: 'LGA', name: 'LaGuardia Airport', city: 'New York', region: 'US', lat: 40.7769, lng: -73.8740 },
+        { iata: 'ORD', name: 'O Hare Intl', city: 'Chicago', region: 'US', lat: 41.9742, lng: -87.9073 },
+        { iata: 'MDW', name: 'Midway Intl', city: 'Chicago', region: 'US', lat: 41.7868, lng: -87.7522 },
+        { iata: 'MIA', name: 'Miami Intl', city: 'Miami', region: 'US', lat: 25.7959, lng: -80.2870 },
+        { iata: 'FLL', name: 'Fort Lauderdale Intl', city: 'Fort Lauderdale', region: 'US', lat: 26.0742, lng: -80.1506 },
+        { iata: 'ATL', name: 'Hartsfield-Jackson Intl', city: 'Atlanta', region: 'US', lat: 33.6407, lng: -84.4277 },
+        { iata: 'SFO', name: 'San Francisco Intl', city: 'San Francisco', region: 'US', lat: 37.6213, lng: -122.3790 },
+        { iata: 'OAK', name: 'Oakland Intl', city: 'Oakland', region: 'US', lat: 37.7126, lng: -122.2197 },
+        { iata: 'SJC', name: 'San Jose Intl', city: 'San Jose', region: 'US', lat: 37.3639, lng: -121.9289 },
+        { iata: 'SEA', name: 'Seattle-Tacoma Intl', city: 'Seattle', region: 'US', lat: 47.4502, lng: -122.3088 },
+        { iata: 'IAD', name: 'Washington Dulles Intl', city: 'Washington DC', region: 'US', lat: 38.9531, lng: -77.4565 },
+        { iata: 'DCA', name: 'Reagan National', city: 'Washington DC', region: 'US', lat: 38.8512, lng: -77.0402 },
+        { iata: 'BOS', name: 'Boston Logan Intl', city: 'Boston', region: 'US', lat: 42.3656, lng: -71.0096 },
+        { iata: 'DEN', name: 'Denver Intl', city: 'Denver', region: 'US', lat: 39.8561, lng: -104.6737 },
+        { iata: 'PHX', name: 'Phoenix Sky Harbor', city: 'Phoenix', region: 'US', lat: 33.4342, lng: -112.0116 },
+        { iata: 'LAS', name: 'Harry Reid Intl', city: 'Las Vegas', region: 'US', lat: 36.0840, lng: -115.1537 },
+        { iata: 'CLT', name: 'Charlotte Douglas Intl', city: 'Charlotte', region: 'US', lat: 35.2140, lng: -80.9431 },
+        { iata: 'MSP', name: 'Minneapolis-St. Paul', city: 'Minneapolis', region: 'US', lat: 44.8848, lng: -93.2223 },
+        { iata: 'DTW', name: 'Detroit Metropolitan', city: 'Detroit', region: 'US', lat: 42.2162, lng: -83.3554 },
+        { iata: 'PHL', name: 'Philadelphia Intl', city: 'Philadelphia', region: 'US', lat: 39.8744, lng: -75.2424 },
+        { iata: 'SAN', name: 'San Diego Intl', city: 'San Diego', region: 'US', lat: 32.7338, lng: -117.1933 },
+        { iata: 'MCO', name: 'Orlando Intl', city: 'Orlando', region: 'US', lat: 28.4312, lng: -81.3081 },
+        { iata: 'SLC', name: 'Salt Lake City Intl', city: 'Salt Lake City', region: 'US', lat: 40.7899, lng: -111.9791 },
+        { iata: 'HNL', name: 'Honolulu Intl', city: 'Honolulu', region: 'US', lat: 21.3187, lng: -157.9225 },
+        { iata: 'YYZ', name: 'Toronto Pearson Intl', city: 'Toronto', region: 'US', lat: 43.6777, lng: -79.6248 },
+        { iata: 'YVR', name: 'Vancouver Intl', city: 'Vancouver', region: 'US', lat: 49.1967, lng: -123.1815 },
+        { iata: 'YUL', name: 'Montreal-Trudeau Intl', city: 'Montreal', region: 'US', lat: 45.4706, lng: -73.7408 },
+        { iata: 'MEX', name: 'Mexico City Intl', city: 'Mexico City', region: 'LATAM', lat: 19.4361, lng: -99.0719 },
+        { iata: 'CUN', name: 'Cancun Intl', city: 'Cancun', region: 'LATAM', lat: 21.0365, lng: -86.8771 },
+        { iata: 'SJD', name: 'Los Cabos Intl', city: 'San Jose del Cabo', region: 'LATAM', lat: 23.1518, lng: -109.7215 },
+
+        // Europe
+        { iata: 'MXP', name: 'Milan Malpensa', city: 'Milan', region: 'EU', lat: 45.6306, lng: 8.7281 },
+        { iata: 'LIN', name: 'Milan Linate', city: 'Milan', region: 'EU', lat: 45.4494, lng: 9.2783 },
+        { iata: 'VCE', name: 'Venice Marco Polo', city: 'Venice', region: 'EU', lat: 45.5053, lng: 12.3519 },
+        { iata: 'BLQ', name: 'Bologna Marconi', city: 'Bologna', region: 'EU', lat: 44.5354, lng: 11.2887 },
+        { iata: 'FCO', name: 'Rome Fiumicino', city: 'Rome', region: 'EU', lat: 41.8003, lng: 12.2389 },
+        { iata: 'FLR', name: 'Florence Peretola', city: 'Florence', region: 'EU', lat: 43.8100, lng: 11.2051 },
+        { iata: 'NAP', name: 'Naples Intl', city: 'Naples', region: 'EU', lat: 40.8860, lng: 14.2908 },
+        { iata: 'LHR', name: 'London Heathrow', city: 'London', region: 'EU', lat: 51.4700, lng: -0.4543 },
+        { iata: 'LGW', name: 'London Gatwick', city: 'London', region: 'EU', lat: 51.1537, lng: -0.1821 },
+        { iata: 'STN', name: 'London Stansted', city: 'London', region: 'EU', lat: 51.8860, lng: 0.2389 },
+        { iata: 'MAN', name: 'Manchester Airport', city: 'Manchester', region: 'EU', lat: 53.3537, lng: -2.2750 },
+        { iata: 'EDI', name: 'Edinburgh Airport', city: 'Edinburgh', region: 'EU', lat: 55.9508, lng: -3.3615 },
+        { iata: 'CDG', name: 'Paris Charles de Gaulle', city: 'Paris', region: 'EU', lat: 49.0097, lng: 2.5479 },
+        { iata: 'ORY', name: 'Paris Orly', city: 'Paris', region: 'EU', lat: 48.7262, lng: 2.3652 },
+        { iata: 'NCE', name: 'Nice Cote d Azur', city: 'Nice', region: 'EU', lat: 43.6584, lng: 7.2159 },
+        { iata: 'AMS', name: 'Amsterdam Schiphol', city: 'Amsterdam', region: 'EU', lat: 52.3105, lng: 4.7683 },
+        { iata: 'FRA', name: 'Frankfurt Airport', city: 'Frankfurt', region: 'EU', lat: 50.0379, lng: 8.5622 },
+        { iata: 'MUC', name: 'Munich Airport', city: 'Munich', region: 'EU', lat: 48.3537, lng: 11.7750 },
+        { iata: 'BER', name: 'Berlin Brandenburg', city: 'Berlin', region: 'EU', lat: 52.3667, lng: 13.5033 },
+        { iata: 'ZRH', name: 'Zurich Airport', city: 'Zurich', region: 'EU', lat: 47.4582, lng: 8.5555 },
+        { iata: 'GVA', name: 'Geneva Airport', city: 'Geneva', region: 'EU', lat: 46.2370, lng: 6.1092 },
+        { iata: 'MAD', name: 'Madrid Barajas', city: 'Madrid', region: 'EU', lat: 40.4983, lng: -3.5676 },
+        { iata: 'BCN', name: 'Barcelona El Prat', city: 'Barcelona', region: 'EU', lat: 41.2974, lng: 2.0833 },
+        { iata: 'LIS', name: 'Lisbon Humberto Delgado', city: 'Lisbon', region: 'EU', lat: 38.7742, lng: -9.1342 },
+        { iata: 'OPO', name: 'Porto Airport', city: 'Porto', region: 'EU', lat: 41.2481, lng: -8.6814 },
+        { iata: 'DUB', name: 'Dublin Airport', city: 'Dublin', region: 'EU', lat: 53.4264, lng: -6.2499 },
+        { iata: 'CPH', name: 'Copenhagen Airport', city: 'Copenhagen', region: 'EU', lat: 55.6180, lng: 12.6508 },
+        { iata: 'ARN', name: 'Stockholm Arlanda', city: 'Stockholm', region: 'EU', lat: 59.6498, lng: 17.9238 },
+        { iata: 'OSL', name: 'Oslo Gardermoen', city: 'Oslo', region: 'EU', lat: 60.1976, lng: 11.1004 },
+        { iata: 'HEL', name: 'Helsinki Vantaa', city: 'Helsinki', region: 'EU', lat: 60.3172, lng: 24.9633 },
+        { iata: 'KEF', name: 'Keflavik Intl', city: 'Reykjavik', region: 'EU', lat: 63.9850, lng: -22.6056 },
+        { iata: 'VIE', name: 'Vienna Intl', city: 'Vienna', region: 'EU', lat: 48.1103, lng: 16.5697 },
+        { iata: 'PRG', name: 'Vaclav Havel Prague', city: 'Prague', region: 'EU', lat: 50.1008, lng: 14.2600 },
+        { iata: 'WAW', name: 'Warsaw Chopin', city: 'Warsaw', region: 'EU', lat: 52.1657, lng: 20.9671 },
+        { iata: 'BRU', name: 'Brussels Airport', city: 'Brussels', region: 'EU', lat: 50.9010, lng: 4.4856 },
+        { iata: 'ATH', name: 'Athens Intl', city: 'Athens', region: 'EU', lat: 37.9364, lng: 23.9445 },
+        { iata: 'IST', name: 'Istanbul Airport', city: 'Istanbul', region: 'EU', lat: 41.2753, lng: 28.7519 },
+
+        // Asia-Pacific
+        { iata: 'HND', name: 'Tokyo Haneda', city: 'Tokyo', region: 'ASIA', lat: 35.5494, lng: 139.7798 },
+        { iata: 'NRT', name: 'Tokyo Narita', city: 'Tokyo', region: 'ASIA', lat: 35.7720, lng: 140.3929 },
+        { iata: 'KIX', name: 'Kansai Intl', city: 'Osaka', region: 'ASIA', lat: 34.4320, lng: 135.2304 },
+        { iata: 'ICN', name: 'Incheon Intl', city: 'Seoul', region: 'ASIA', lat: 37.4602, lng: 126.4407 },
+        { iata: 'GMP', name: 'Gimpo Intl', city: 'Seoul', region: 'ASIA', lat: 37.5583, lng: 126.7906 },
+        { iata: 'TPE', name: 'Taiwan Taoyuan Intl', city: 'Taipei', region: 'ASIA', lat: 25.0797, lng: 121.2342 },
+        { iata: 'HKG', name: 'Hong Kong Intl', city: 'Hong Kong', region: 'ASIA', lat: 22.3080, lng: 113.9185 },
+        { iata: 'SIN', name: 'Singapore Changi', city: 'Singapore', region: 'ASIA', lat: 1.3644, lng: 103.9915 },
+        { iata: 'BKK', name: 'Suvarnabhumi Airport', city: 'Bangkok', region: 'ASIA', lat: 13.6900, lng: 100.7501 },
+        { iata: 'KUL', name: 'Kuala Lumpur Intl', city: 'Kuala Lumpur', region: 'ASIA', lat: 2.7456, lng: 101.7072 },
+        { iata: 'SGN', name: 'Tan Son Nhat Intl', city: 'Ho Chi Minh City', region: 'ASIA', lat: 10.8188, lng: 106.6519 },
+        { iata: 'MNL', name: 'Ninoy Aquino Intl', city: 'Manila', region: 'ASIA', lat: 14.5086, lng: 121.0194 },
+        { iata: 'DPS', name: 'Ngurah Rai Intl', city: 'Bali', region: 'ASIA', lat: -8.7482, lng: 115.1672 },
+        { iata: 'PVG', name: 'Shanghai Pudong', city: 'Shanghai', region: 'ASIA', lat: 31.1443, lng: 121.8083 },
+        { iata: 'PEK', name: 'Beijing Capital', city: 'Beijing', region: 'ASIA', lat: 40.0799, lng: 116.6031 },
+        { iata: 'DEL', name: 'Indira Gandhi Intl', city: 'New Delhi', region: 'ASIA', lat: 28.5562, lng: 77.1000 },
+        { iata: 'BOM', name: 'Chhatrapati Shivaji', city: 'Mumbai', region: 'ASIA', lat: 19.0896, lng: 72.8656 },
+        { iata: 'SYD', name: 'Sydney Kingsford Smith', city: 'Sydney', region: 'OCEANIA', lat: -33.9399, lng: 151.1753 },
+        { iata: 'MEL', name: 'Melbourne Airport', city: 'Melbourne', region: 'OCEANIA', lat: -37.6690, lng: 144.8410 },
+        { iata: 'AKL', name: 'Auckland Airport', city: 'Auckland', region: 'OCEANIA', lat: -37.0082, lng: 174.7850 },
+
+        // Middle East, Africa, South America
+        { iata: 'DXB', name: 'Dubai Intl', city: 'Dubai', region: 'ME', lat: 25.2532, lng: 55.3657 },
+        { iata: 'DOH', name: 'Hamad Intl', city: 'Doha', region: 'ME', lat: 25.2731, lng: 51.6081 },
+        { iata: 'AUH', name: 'Zayed Intl', city: 'Abu Dhabi', region: 'ME', lat: 24.4330, lng: 54.6511 },
+        { iata: 'CAI', name: 'Cairo Intl', city: 'Cairo', region: 'ME', lat: 30.1219, lng: 31.4056 },
+        { iata: 'CMN', name: 'Mohammed V Intl', city: 'Casablanca', region: 'ME', lat: 33.3675, lng: -7.5899 },
+        { iata: 'JNB', name: 'O.R. Tambo Intl', city: 'Johannesburg', region: 'ME', lat: -26.1367, lng: 28.2411 },
+        { iata: 'CPT', name: 'Cape Town Intl', city: 'Cape Town', region: 'ME', lat: -33.9715, lng: 18.6021 },
+        { iata: 'GRU', name: 'Sao Paulo Guarulhos', city: 'Sao Paulo', region: 'LATAM', lat: -23.4356, lng: -46.4731 },
+        { iata: 'GIG', name: 'Rio de Janeiro Galeao', city: 'Rio de Janeiro', region: 'LATAM', lat: -22.8099, lng: -43.2506 },
+        { iata: 'EZE', name: 'Ministro Pistarini', city: 'Buenos Aires', region: 'LATAM', lat: -34.8222, lng: -58.5358 },
+        { iata: 'SCL', name: 'Arturo Merino Benitez', city: 'Santiago', region: 'LATAM', lat: -33.3930, lng: -70.7858 },
+        { iata: 'BOG', name: 'El Dorado Intl', city: 'Bogota', region: 'LATAM', lat: 4.7016, lng: -74.1469 },
+        { iata: 'LIM', name: 'Jorge Chavez Intl', city: 'Lima', region: 'LATAM', lat: -12.0219, lng: -77.1143 },
+        { iata: 'PTY', name: 'Tocumen Intl', city: 'Panama City', region: 'LATAM', lat: 9.0714, lng: -79.3835 },
+        { iata: 'SJO', name: 'Juan Santamaria Intl', city: 'San Jose', region: 'LATAM', lat: 9.9939, lng: -84.2088 }
+      ];
+
+      const AIRPORT_MAP = new Map(AIRPORTS.map(a => [a.iata, a]));
+
+      const NEARBY_MAP = {
+        DFW: ['DAL', 'AUS'],
+        DAL: ['DFW', 'AUS'],
+        AUS: ['DFW', 'IAH'],
+        IAH: ['HOU', 'AUS'],
+        LAX: ['LGB', 'BUR', 'SNA'],
+        LGB: ['LAX', 'SNA', 'BUR'],
+        JFK: ['EWR', 'LGA'],
+        EWR: ['JFK', 'LGA'],
+        ORD: ['MDW'],
+        MIA: ['FLL'],
+        SFO: ['OAK', 'SJC'],
+        MXP: ['LIN', 'VCE', 'BLQ'],
+        LIN: ['MXP', 'VCE', 'BLQ'],
+        VCE: ['MXP', 'BLQ'],
+        FCO: ['NAP', 'FLR'],
+        LHR: ['LGW', 'STN'],
+        CDG: ['ORY'],
+        HND: ['NRT'],
+        NRT: ['HND'],
+        ICN: ['GMP']
+      };
+
+      const TRANSFER_PARTNERS = {
+        'Chase Ultimate Rewards': ['Flying Blue', 'Aeroplan', 'Virgin Atlantic', 'Iberia Plus', 'United MileagePlus', 'Southwest', 'British Airways Avios'],
+        'Amex Membership Rewards': ['Flying Blue', 'Aeroplan', 'Virgin Atlantic', 'Iberia Plus', 'British Airways Avios', 'Lifemiles'],
+        'Capital One Miles': ['Flying Blue', 'Aeroplan', 'Virgin Atlantic', 'Lifemiles', 'British Airways Avios'],
+        'Bilt Rewards': ['Flying Blue', 'Aeroplan', 'Virgin Atlantic', 'Iberia Plus', 'United MileagePlus', 'American AAdvantage', 'British Airways Avios']
+      };
+
+      const SWEET_SPOTS = [
+        { corridor: 'US-EU', program: 'Flying Blue', title: 'Flying Blue Saver Business', rule: '50,000 pts one-way US to Europe Business, or 25% off during monthly Promo Rewards.' },
+        { corridor: 'US-EU', program: 'Iberia Plus', title: 'Iberia Off-Peak US to Madrid', rule: '34,000 to 42,500 Avios one-way Business from Central/East US to Madrid with low taxes.' },
+        { corridor: 'US-ASIA', program: 'Virgin Atlantic', title: 'ANA Business via Virgin Atlantic', rule: '45,000 to 52,500 pts one-way US to Tokyo in ANA Business Class.' },
+        { corridor: 'US-EU', program: 'Aeroplan', title: 'Aeroplan Distance-Band Partner', rule: '60,000 to 70,000 pts US to Europe Business with 5,000-pt stopover option.' },
+        { corridor: 'US-US', program: 'American AAdvantage', title: 'AAdvantage Domestic Web Special', rule: '7,500 to 12,000 miles one-way domestic nonstop with $5.60 taxes.' }
+      ];
+
+      /* ------------------------------------------------------------------------
+         2. Starter Seed Data
+         ------------------------------------------------------------------------ */
+      const DEFAULT_WALLET = {
+        'Chase Ultimate Rewards': 130000,
+        'Capital One Miles': 45000,
+        'American AAdvantage': 38000,
+        'Bilt Rewards': 22000,
+        'Amex Membership Rewards': 0,
+        'Flying Blue': 12000,
+        'Aeroplan': 5000,
+        'Virgin Atlantic': 0
+      };
+
+      const DEFAULT_BONUSES = [
+        { id: 'b-1', bank: 'Chase Ultimate Rewards', partner: 'Flying Blue', percent: 20, expires: '2026-12-31', active: true },
+        { id: 'b-2', bank: 'Chase Ultimate Rewards', partner: 'Aeroplan', percent: 20, expires: '2026-12-20', active: true },
+        { id: 'b-3', bank: 'Amex Membership Rewards', partner: 'Virgin Atlantic', percent: 30, expires: '2026-12-31', active: true },
+        { id: 'b-4', bank: 'Capital One Miles', partner: 'Lifemiles', percent: 15, expires: '2027-01-15', active: false }
+      ];
+
+      const DEFAULT_ROUTES = [
+        {
+          id: 'rt-italy-2027',
+          origin: 'DFW',
+          destination: 'MXP',
+          nearbyOrigins: ['DAL', 'AUS'],
+          nearbyDestinations: ['LIN', 'VCE', 'BLQ'],
+          cabin: 'Business',
+          maxPoints: 70000,
+          minCpp: 2.5,
+          targetDate: '2027-09-12',
+          alertEnabled: true
+        },
+        {
+          id: 'rt-lax-2026',
+          origin: 'DFW',
+          destination: 'LAX',
+          nearbyOrigins: ['DAL'],
+          nearbyDestinations: ['LGB', 'BUR', 'SNA'],
+          cabin: 'Economy',
+          maxPoints: 15000,
+          minCpp: 1.5,
+          targetDate: '2026-12-23',
+          alertEnabled: true
+        }
+      ];
+
+      const DEFAULT_DEALS = [
+        {
+          id: 'd-1',
+          origin: 'DFW',
+          destination: 'MXP',
+          airline: 'Air France',
+          program: 'Flying Blue',
+          cabin: 'Business',
+          points: 50000,
+          taxes: 218,
+          cashPrice: 3450,
+          dates: '2027-09-12',
+          seats: 2,
+          avg12mPoints: 72000
+        },
+        {
+          id: 'd-2',
+          origin: 'DFW',
+          destination: 'VCE',
+          airline: 'Iberia',
+          program: 'Iberia Plus',
+          cabin: 'Business',
+          points: 42500,
+          taxes: 148,
+          cashPrice: 2980,
+          dates: '2027-09-14',
+          seats: 2,
+          avg12mPoints: 58000
+        },
+        {
+          id: 'd-3',
+          origin: 'DFW',
+          destination: 'LAX',
+          airline: 'American Airlines',
+          program: 'American AAdvantage',
+          cabin: 'Economy',
+          points: 11500,
+          taxes: 5.6,
+          cashPrice: 342,
+          dates: '2026-12-23',
+          seats: 4,
+          avg12mPoints: 16500
+        },
+        {
+          id: 'd-4',
+          origin: 'DAL',
+          destination: 'LGB',
+          airline: 'Southwest',
+          program: 'Southwest',
+          cabin: 'Economy',
+          points: 14200,
+          taxes: 5.6,
+          cashPrice: 268,
+          dates: '2026-12-23',
+          seats: 2,
+          avg12mPoints: 15000
+        },
+        {
+          id: 'd-5',
+          origin: 'DFW',
+          destination: 'HND',
+          airline: 'ANA',
+          program: 'Virgin Atlantic',
+          cabin: 'Business',
+          points: 52500,
+          taxes: 245,
+          cashPrice: 4890,
+          dates: '2027-04-15',
+          seats: 2,
+          avg12mPoints: 78000
+        },
+        {
+          id: 'd-6',
+          origin: 'JFK',
+          destination: 'FCO',
+          airline: 'Lufthansa',
+          program: 'Aeroplan',
+          cabin: 'Business',
+          points: 60000,
+          taxes: 86,
+          cashPrice: 3350,
+          dates: '2027-05-18',
+          seats: 2,
+          avg12mPoints: 70000
+        }
+      ];
+
+      /* ------------------------------------------------------------------------
+         3. Embedded Two-Way Google Apps Script Sync Module (AwardRadarSync)
+         ------------------------------------------------------------------------ */
+      const AwardRadarSync = {
+        status: 'local', // 'local' | 'connected' | 'syncing' | 'error'
+        lastSynced: 'Not connected',
+
+        getUrl() {
+          return (localStorage.getItem(GAS_URL_KEY) || '').trim();
+        },
+
+        getToken() {
+          return (localStorage.getItem(GAS_TOKEN_KEY) || '').trim();
+        },
+
+        isConnected() {
+          return Boolean(this.getUrl());
+        },
+
+        setConfig(url, token) {
+          localStorage.setItem(GAS_URL_KEY, (url || '').trim());
+          localStorage.setItem(GAS_TOKEN_KEY, (token || '').trim());
+        },
+
+        disconnect() {
+          localStorage.removeItem(GAS_URL_KEY);
+          localStorage.removeItem(GAS_TOKEN_KEY);
+          this.setStatus('local', 'Local only');
+        },
+
+        setStatus(newStatus, timestampText) {
+          this.status = newStatus;
+          if (timestampText) this.lastSynced = timestampText;
+          updateSyncStatusUI();
+        },
+
+        parseBool(val) {
+          if (typeof val === 'boolean') return val;
+          return String(val).toUpperCase() === 'TRUE' || val === 1;
+        },
+
+        csvToArray(val) {
+          if (Array.isArray(val)) return val.map(s => String(s).trim().toUpperCase()).filter(Boolean);
+          return String(val || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
+        },
+
+        arrayToCsv(arr) {
+          return Array.isArray(arr) ? arr.join(',') : String(arr || '');
+        },
+
+        normalizePayload(raw) {
+          const out = {};
+          if (Array.isArray(raw.deals)) {
+            out.deals = raw.deals
+              .filter(d => d && d.origin && (d.destination || d.dest))
+              .map(d => ({
+                id: String(d.id || 'deal-' + Date.now()),
+                origin: String(d.origin).toUpperCase(),
+                destination: String(d.destination || d.dest).toUpperCase(),
+                airline: String(d.airline || d.program || 'Partner'),
+                program: String(d.program || d.partner || 'Transfer Partner'),
+                cabin: String(d.cabin || 'Economy'),
+                points: Number(d.points) || 0,
+                taxes: Number(d.taxes) || 0,
+                cashPrice: Number(d.cashPrice || d.cashFare) || 0,
+                dates: String(d.dates || d.dateIso || 'Flexible'),
+                seats: Number(d.seats) || 2,
+                url: String(d.url || ''),
+                avg12mPoints: Number(d.avg12mPoints) || Math.round((Number(d.points) || 50000) * 1.2)
+              }));
+          }
+          if (Array.isArray(raw.routes)) {
+            out.routes = raw.routes
+              .filter(r => r && r.origin && (r.destination || r.dest))
+              .map(r => ({
+                id: String(r.id || 'rt-' + Date.now()),
+                origin: String(r.origin).toUpperCase(),
+                destination: String(r.destination || r.dest).toUpperCase(),
+                nearbyOrigins: this.csvToArray(r.nearbyOrigins),
+                nearbyDestinations: this.csvToArray(r.nearbyDestinations),
+                cabin: String(r.cabin || 'Any'),
+                maxPoints: Number(r.maxPoints) || 70000,
+                minCpp: Number(r.minCpp) || 2.0,
+                targetDate: String(r.targetDate || r.departDate || '2027-09-12').slice(0, 10),
+                alertEnabled: r.alertEnabled === undefined ? true : this.parseBool(r.alertEnabled)
+              }));
+          }
+          if (raw.wallet && typeof raw.wallet === 'object' && Object.keys(raw.wallet).length > 0) {
+            const w = {};
+            Object.entries(raw.wallet).forEach(([k, v]) => {
+              if (k) w[k] = Number(v) || 0;
+            });
+            out.wallet = w;
+          }
+          if (Array.isArray(raw.bonuses)) {
+            out.bonuses = raw.bonuses
+              .filter(b => b && (b.bank || b.from) && (b.partner || b.to))
+              .map(b => ({
+                id: String(b.id || 'b-' + Date.now()),
+                bank: String(b.bank || b.from),
+                partner: String(b.partner || b.to),
+                percent: Number(b.percent) || 0,
+                expires: String(b.expires || '2026-12-31').slice(0, 10),
+                active: this.parseBool(b.active)
+              }));
+          }
+          return out;
+        },
+
+        async fetchLive() {
+          const url = this.getUrl();
+          if (!url) return null;
+          this.setStatus('syncing');
+          try {
+            const res = await fetch(url);
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const raw = await res.json();
+            const nowStr = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+            this.setStatus('connected', nowStr);
+            return this.normalizePayload(raw);
+          } catch (err) {
+            this.setStatus('error', 'Sync failed');
+            throw err;
+          }
+        },
+
+        async fetchStaticFallback() {
+          try {
+            const res = await fetch('./data/deals.json?t=' + Date.now());
+            if (!res.ok) return null;
+            const raw = await res.json();
+            return this.normalizePayload(raw);
+          } catch (e) {
+            return null;
+          }
+        },
+
+        async postAction(action, payload = {}) {
+          const url = this.getUrl();
+          if (!url) return null;
+          this.setStatus('syncing');
+          try {
+            // text/plain avoids CORS preflight (OPTIONS) which Apps Script does not support
+            const res = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({
+                action,
+                token: this.getToken(),
+                ...payload
+              })
+            });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const data = await res.json();
+            if (data && data.ok === false) throw new Error(data.error || 'Apps Script error');
+            const nowStr = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+            this.setStatus('connected', nowStr);
+            return data;
+          } catch (err) {
+            this.setStatus('error', 'Sync error');
+            throw err;
+          }
+        }
+      };
+
+      /* ------------------------------------------------------------------------
+         4. Application State
+         ------------------------------------------------------------------------ */
+      let state = {
+        activeTab: 'deals',
+        deals: [],
+        routes: [],
+        wallet: {},
+        bonuses: [],
+        filters: {
+          origin: 'ALL',
+          program: 'ALL',
+          cabin: 'ALL',
+          minCpp: 1.0,
+          affordableOnly: false,
+          applyBonuses: true,
+          search: '',
+          sort: 'cpp_desc'
+        },
+        selectedDealId: null,
+        drawer: {
+          pax: 2,
+          chartMode: 'points',
+          matrixRange: 7,
+          selectedDateOffset: 0
+        },
+        routeDraft: {
+          origin: 'DFW',
+          destination: 'MXP',
+          nearbyOrigins: ['DAL', 'AUS'],
+          nearbyDestinations: ['LIN', 'VCE', 'BLQ'],
+          includeNearby: true,
+          pickMode: 'departure'
+        }
+      };
+
+      let map = null;
+      let airportMarkers = new Map();
+      let routeArcLayer = null;
+      let nearbyLinesLayer = null;
+
+      /* ------------------------------------------------------------------------
+         5. Local Persistence & Notifications
+         ------------------------------------------------------------------------ */
+      function loadLocalState() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+          if (saved && Array.isArray(saved.deals)) {
+            state.deals = saved.deals;
+            state.routes = Array.isArray(saved.routes) ? saved.routes : JSON.parse(JSON.stringify(DEFAULT_ROUTES));
+            state.wallet = saved.wallet || { ...DEFAULT_WALLET };
+            state.bonuses = Array.isArray(saved.bonuses) ? saved.bonuses : JSON.parse(JSON.stringify(DEFAULT_BONUSES));
+            return;
+          }
+        } catch (e) {}
+        resetToDefaults(false);
+      }
+
+      function saveLocalState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            deals: state.deals,
+            routes: state.routes,
+            wallet: state.wallet,
+            bonuses: state.bonuses
+          }));
+        } catch (e) {}
+      }
+
+      function applyRemotePayload(normalized) {
+        if (!normalized) return;
+        if (normalized.deals && normalized.deals.length > 0) state.deals = normalized.deals;
+        if (normalized.routes && normalized.routes.length > 0) state.routes = normalized.routes;
+        if (normalized.wallet && Object.keys(normalized.wallet).length > 0) state.wallet = normalized.wallet;
+        if (normalized.bonuses && normalized.bonuses.length > 0) state.bonuses = normalized.bonuses;
+        saveLocalState();
+        renderAll();
+      }
+
+      function resetToDefaults(showMsg = true) {
+        state.deals = JSON.parse(JSON.stringify(DEFAULT_DEALS));
+        state.routes = JSON.parse(JSON.stringify(DEFAULT_ROUTES));
+        state.wallet = { ...DEFAULT_WALLET };
+        state.bonuses = JSON.parse(JSON.stringify(DEFAULT_BONUSES));
+        saveLocalState();
+        if (showMsg) {
+          showToast('Demo data restored.');
+          renderAll();
+        }
+      }
+
+      function showToast(message) {
+        const container = document.getElementById('toastContainer');
+        const item = document.createElement('div');
+        item.className = 'toast-item';
+        item.textContent = message;
+        container.appendChild(item);
+        setTimeout(() => item.remove(), 3800);
+      }
+
+      function copyToClipboard(text, successMsg) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(successMsg);
+        } catch (e) {
+          showToast('Could not copy to clipboard.');
+        }
+        ta.remove();
+      }
+
+      function updateSyncStatusUI() {
+        const pill = document.getElementById('headerSyncPill');
+        const label = document.getElementById('headerSyncLabel');
+        const badge = document.getElementById('toolsSyncBadge');
+        const headerTime = document.getElementById('lastSyncedHeader');
+        const toolsTime = document.getElementById('toolsLastSyncedText');
+
+        pill.className = 'sync-pill';
+        if (AwardRadarSync.status === 'connected') {
+          pill.classList.add('status-connected');
+          label.textContent = 'Connected';
+          badge.className = 'status-cell sem-green';
+          badge.textContent = 'Connected';
+          headerTime.textContent = `Last synced: ${AwardRadarSync.lastSynced}`;
+          toolsTime.textContent = `Last synced: ${AwardRadarSync.lastSynced}`;
+        } else if (AwardRadarSync.status === 'syncing') {
+          pill.classList.add('status-syncing');
+          label.textContent = 'Syncing...';
+          badge.className = 'status-cell sem-blue';
+          badge.textContent = 'Syncing...';
+        } else if (AwardRadarSync.status === 'error') {
+          pill.classList.add('status-error');
+          label.textContent = 'Sync Error';
+          badge.className = 'status-cell sem-red';
+          badge.textContent = 'Error';
+          toolsTime.textContent = `Last synced: ${AwardRadarSync.lastSynced}`;
+        } else {
+          label.textContent = 'Local Only';
+          badge.className = 'status-cell sem-neutral';
+          badge.textContent = 'Local Only';
+          headerTime.textContent = 'Last synced: Local only';
+          toolsTime.textContent = 'Last synced: Not connected';
+        }
+      }
+
+      /* ------------------------------------------------------------------------
+         6. Deal Evaluation, Transfer Bonuses & Wallet Affordability
+         ------------------------------------------------------------------------ */
+      function getBestBonusForProgram(program) {
+        if (!state.filters.applyBonuses) return null;
+        const matching = state.bonuses.filter(b => b.active && b.partner === program);
+        if (!matching.length) return null;
+        matching.sort((a, b) => b.percent - a.percent);
+        return matching[0];
+      }
+
+      function getEligibleBanks(program) {
+        return Object.keys(TRANSFER_PARTNERS).filter(bank => TRANSFER_PARTNERS[bank].includes(program));
+      }
+
+      function evaluateDeal(deal) {
+        const bestBonus = getBestBonusForProgram(deal.program);
+        const bonusPct = bestBonus ? bestBonus.percent : 0;
+        const effectivePoints = bonusPct > 0 ? Math.ceil(deal.points / (1 + bonusPct / 100)) : deal.points;
+        const cpp = effectivePoints > 0 ? (Math.max(0, deal.cashPrice - deal.taxes) / effectivePoints) * 100 : 0;
+
+        const directBal = Number(state.wallet[deal.program]) || 0;
+        const eligibleBanks = getEligibleBanks(deal.program);
+        let maxTransferable = 0;
+        let primarySource = deal.program;
+
+        eligibleBanks.forEach(bank => {
+          const bankBal = Number(state.wallet[bank]) || 0;
+          const bankBonus = state.filters.applyBonuses
+            ? state.bonuses.find(b => b.active && b.bank === bank && b.partner === deal.program)
+            : null;
+          const mult = bankBonus ? (1 + bankBonus.percent / 100) : 1;
+          maxTransferable += Math.floor(bankBal * mult);
+          if (bankBal > 0 && primarySource === deal.program) primarySource = bank;
+        });
+
+        const totalAvailable = directBal + maxTransferable;
+        const affordable1Pax = totalAvailable >= deal.points;
+
+        const matchedRoute = state.routes.find(r => {
+          if (!r.alertEnabled) return false;
+          const origSet = [r.origin, ...(r.nearbyOrigins || [])];
+          const destSet = [r.destination, ...(r.nearbyDestinations || [])];
+          if (!origSet.includes(deal.origin) || !destSet.includes(deal.destination)) return false;
+          if (r.cabin && r.cabin !== 'Any' && r.cabin !== deal.cabin) return false;
+          return effectivePoints <= r.maxPoints || cpp >= r.minCpp;
+        });
+
+        const origReg = (AIRPORT_MAP.get(deal.origin) || {}).region || 'US';
+        const destReg = (AIRPORT_MAP.get(deal.destination) || {}).region || 'EU';
+        const sweetSpot = SWEET_SPOTS.find(s => s.corridor === `${origReg}-${destReg}` && s.program === deal.program);
+
+        return {
+          ...deal,
+          bestBonus,
+          bonusPct,
+          effectivePoints,
+          cpp,
+          totalAvailable,
+          primarySource,
+          affordable1Pax,
+          matchedRoute,
+          sweetSpot,
+          avg12m: deal.avg12mPoints || Math.round(deal.points * 1.2)
+        };
+      }
+
+      function getCppClass(cpp) {
+        if (cpp >= 2.5) return 'sem-green';
+        if (cpp >= 1.8) return 'sem-blue';
+        return 'sem-amber';
+      }
+
+      function formatCurrency(n) {
+        const hasCents = Math.abs(n % 1) > 0.001;
+        return '$' + Number(n).toLocaleString('en-US', {
+          minimumFractionDigits: hasCents ? 2 : 0,
+          maximumFractionDigits: hasCents ? 2 : 0
+        });
+      }
+
+      function formatPoints(n) {
+        return Math.round(Number(n)).toLocaleString('en-US') + ' pts';
+      }
+
+      function getCityName(iata) {
+        const ap = AIRPORT_MAP.get(iata);
+        return ap ? ap.city : iata;
+      }
+
+      function buildAggregatorLinks(origin, dest, targetDate, origNearby = [], destNearby = []) {
+        const oAll = [origin, ...origNearby].filter(Boolean).join(',');
+        const dAll = [dest, ...destNearby].filter(Boolean).join(',');
+        const dt = encodeURIComponent(targetDate || '2027-09-12');
+        return [
+          { name: 'Seats.aero', url: `https://seats.aero/search?origins=${encodeURIComponent(oAll)}&destinations=${encodeURIComponent(dAll)}&date=${dt}` },
+          { name: 'PointsYeah', url: 'https://www.pointsyeah.com/' },
+          { name: 'Roame', url: 'https://roame.travel/' },
+          { name: 'Point.me', url: 'https://www.point.me/' },
+          { name: 'Google Flights', url: `https://www.google.com/travel/flights?q=Flights%20from%20${encodeURIComponent(origin)}%20to%20${encodeURIComponent(dest)}%20on%20${dt}&curr=USD` }
+        ];
+      }
+
+      /* ------------------------------------------------------------------------
+         7. TAB 1: DEALS RENDERING & SLIDE-OVER INSPECTOR
+         ------------------------------------------------------------------------ */
+      function getFilteredDeals() {
+        const f = state.filters;
+        const q = f.search.trim().toLowerCase();
+        const evaluated = state.deals.map(evaluateDeal);
+
+        const filtered = evaluated.filter(d => {
+          if (f.origin !== 'ALL') {
+            const allowed = [f.origin, ...(NEARBY_MAP[f.origin] || [])];
+            if (!allowed.includes(d.origin)) return false;
+          }
+          if (f.program !== 'ALL') {
+            const banks = getEligibleBanks(d.program);
+            if (d.program !== f.program && !banks.includes(f.program)) return false;
+          }
+          if (f.cabin !== 'ALL' && d.cabin !== f.cabin) return false;
+          if (d.cpp < f.minCpp) return false;
+          if (f.affordableOnly && !d.affordable1Pax) return false;
+          if (q) {
+            const hay = `${d.origin} ${d.destination} ${getCityName(d.origin)} ${getCityName(d.destination)} ${d.airline} ${d.program}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        filtered.sort((a, b) => {
+          if (f.sort === 'points_asc') return a.effectivePoints - b.effectivePoints;
+          if (f.sort === 'date_asc') return String(a.dates).localeCompare(String(b.dates));
+          return b.cpp - a.cpp;
+        });
+
+        return filtered;
+      }
+
+      function renderDealsTable() {
+        const deals = getFilteredDeals();
+        const tbody = document.getElementById('dealsTableBody');
+        const empty = document.getElementById('dealsEmptyState');
+        const f = state.filters;
+        const hasFilters = f.origin !== 'ALL' || f.program !== 'ALL' || f.cabin !== 'ALL' || f.minCpp > 1.0 || f.affordableOnly || f.search.trim() !== '';
+        document.getElementById('resetFiltersBtn').hidden = !hasFilters;
+
+        const bestCpp = deals.length ? Math.max(...deals.map(d => d.cpp)).toFixed(2) : '0.00';
+        document.getElementById('dealsSummaryText').textContent =
+          `Showing ${deals.length} ${deals.length === 1 ? 'deal' : 'deals'} · Best value ${bestCpp}¢/pt`;
+
+        if (!deals.length) {
+          tbody.innerHTML = '';
+          empty.hidden = false;
+          return;
+        }
+        empty.hidden = true;
+
+        tbody.innerHTML = deals.map(d => {
+          const isSelected = d.id === state.selectedDealId;
+          const bonusSub = d.bonusPct > 0
+            ? `<div class="cell-sub tabular-nums">${(d.points / 1000).toFixed(1).replace('.0', '')}k (-${d.bonusPct}% bonus)</div>`
+            : `<div class="cell-sub">Direct / 1:1</div>`;
+
+          return `
+            <tr data-deal-id="${d.id}" class="${isSelected ? 'is-selected' : ''}" tabindex="0">
+              <td>
+                <div class="cell-main tabular-nums">${d.origin} &rarr; ${d.destination}</div>
+                <div class="cell-sub">${getCityName(d.origin)} to ${getCityName(d.destination)}</div>
+              </td>
+              <td>
+                <div class="text-sm-semibold">${d.airline}</div>
+                <div class="cell-sub">${d.program}</div>
+              </td>
+              <td class="text-sm-medium">${d.cabin}</td>
+              <td class="tabular-nums">
+                <div class="text-sm-semibold">${formatPoints(d.effectivePoints)}</div>
+                ${bonusSub}
+              </td>
+              <td class="tabular-nums text-sm-medium">${formatCurrency(d.taxes)}</td>
+              <td class="tabular-nums text-sm-medium">${formatCurrency(d.cashPrice)}</td>
+              <td>
+                <span class="status-cell ${getCppClass(d.cpp)}">${d.cpp.toFixed(2)}¢/pt</span>
+              </td>
+              <td class="tabular-nums text-sm">${d.dates}</td>
+              <td class="tabular-nums text-sm-medium">${d.seats}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function build12MonthHistory(deal) {
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const seed = deal.origin.charCodeAt(0) + deal.destination.charCodeAt(0);
+        return months.map((m, i) => {
+          const wave = Math.sin((i + seed) * 0.7) * 0.15 + Math.cos(i * 1.1) * 0.08;
+          return {
+            month: m,
+            points: Math.round((deal.avg12m * (1 + wave)) / 500) * 500,
+            cash: Math.round((deal.cashPrice * (1 + wave * 0.8)) / 10) * 10
+          };
+        });
+      }
+
+      function renderHistoryChartSVG(history, deal, mode) {
+        const W = 470, H = 148, padL = 44, padR = 12, padT = 16, padB = 24;
+        const vals = history.map(h => mode === 'points' ? h.points : h.cash);
+        const currentVal = mode === 'points' ? deal.effectivePoints : deal.cashPrice;
+        const avgVal = vals.reduce((a, b) => a + b, 0) / vals.length;
+
+        const minV = Math.min(...vals, currentVal) * 0.88;
+        const maxV = Math.max(...vals, currentVal) * 1.08;
+        const range = Math.max(1, maxV - minV);
+
+        const x = i => padL + (i / (history.length - 1)) * (W - padL - padR);
+        const y = v => padT + (1 - (v - minV) / range) * (H - padT - padB);
+
+        const ptsStr = history.map((h, i) => `${x(i).toFixed(1)},${y(mode === 'points' ? h.points : h.cash).toFixed(1)}`).join(' ');
+        const areaStr = `${x(0).toFixed(1)},${H - padB} ${ptsStr} ${x(history.length - 1).toFixed(1)},${H - padB}`;
+        const avgY = y(avgVal).toFixed(1);
+        const curY = y(currentVal).toFixed(1);
+
+        const circles = history.map((h, i) => {
+          const val = mode === 'points' ? h.points : h.cash;
+          return `<circle cx="${x(i).toFixed(1)}" cy="${y(val).toFixed(1)}" r="4" fill="#0284C7" stroke="#FFFFFF" stroke-width="1.5" class="chart-dot" data-idx="${i}" style="cursor:pointer;"/>`;
+        }).join('');
+
+        const labels = history.map((h, i) =>
+          i % 2 === 0 ? `<text x="${x(i).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="#475569">${h.month}</text>` : ''
+        ).join('');
+
+        return `
+          <svg viewBox="0 0 ${W} ${H}" width="100%" height="148" role="img" aria-label="12 month historical pricing chart">
+            <polygon points="${areaStr}" fill="#F0F9FF"/>
+            <line x1="${padL}" y1="${avgY}" x2="${W - padR}" y2="${avgY}" stroke="#94A3B8" stroke-dasharray="4,4" stroke-width="1.2"/>
+            <line x1="${padL}" y1="${curY}" x2="${W - padR}" y2="${curY}" stroke="#0F766E" stroke-width="1.5"/>
+            <polyline points="${ptsStr}" fill="none" stroke="#0284C7" stroke-width="2" stroke-linejoin="round"/>
+            ${circles}
+            ${labels}
+            <text x="4" y="${avgY}" font-size="10" fill="#475569" dominant-baseline="middle">Avg</text>
+            <text x="4" y="${curY}" font-size="10" fill="#0F766E" font-weight="600" dominant-baseline="middle">Now</text>
+          </svg>
+        `;
+      }
+
+      function buildFlexibleMatrix(deal, rangeDays) {
+        const baseIso = /^\d{4}-\d{2}-\d{2}$/.test(deal.dates) ? deal.dates : '2027-09-12';
+        const base = new Date(baseIso + 'T12:00:00');
+        const cells = [];
+        for (let offset = -rangeDays; offset <= rangeDays; offset++) {
+          const d = new Date(base);
+          d.setDate(base.getDate() + offset);
+          const iso = d.toISOString().slice(0, 10);
+          const label = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+          const factor = offset === 0 ? 1 : (1 + ((Math.abs(offset * 7 + deal.origin.charCodeAt(0)) % 9) - 3) * 0.08);
+          const pts = Math.max(5000, Math.round((deal.effectivePoints * factor) / 500) * 500);
+          const tier = pts <= deal.effectivePoints * 1.02 ? 'tier-green' : (pts >= deal.effectivePoints * 1.18 ? 'tier-amber' : 'tier-neutral');
+          cells.push({ offset, iso, label, pts, tier });
+        }
+        return cells;
+      }
+
+      function openDealDrawer(dealId) {
+        const raw = state.deals.find(d => d.id === dealId);
+        if (!raw) return;
+        state.selectedDealId = dealId;
+        state.drawer.selectedDateOffset = 0;
+        renderDealsTable();
+
+        const deal = evaluateDeal(raw);
+        document.getElementById('drawerTitle').innerHTML = `${deal.origin} &rarr; ${deal.destination} (${getCityName(deal.destination)})`;
+        document.getElementById('drawerSubtitle').textContent = `${deal.airline} · ${deal.program} · ${deal.cabin}`;
+
+        renderDrawerBody(deal);
+        document.getElementById('drawerBackdrop').classList.add('is-open');
+        document.getElementById('detailDrawer').classList.add('is-open');
+      }
+
+      function closeDealDrawer() {
+        document.getElementById('drawerBackdrop').classList.remove('is-open');
+        document.getElementById('detailDrawer').classList.remove('is-open');
+      }
+
+      function renderDrawerBody(deal) {
+        const pax = state.drawer.pax;
+        const matrixCells = buildFlexibleMatrix(deal, state.drawer.matrixRange);
+        const activeCell = matrixCells.find(c => c.offset === state.drawer.selectedDateOffset) || matrixCells.find(c => c.offset === 0);
+
+        const totalPts = activeCell.pts * pax;
+        const totalTaxes = deal.taxes * pax;
+        const totalCash = deal.cashPrice * pax;
+        const effCpp = totalPts > 0 ? (Math.max(0, totalCash - totalTaxes) / totalPts) * 100 : 0;
+
+        const canCoverPax = deal.totalAvailable >= (deal.points * pax);
+        const walletMsg = canCoverPax
+          ? `Covers ${pax} ${pax === 1 ? 'passenger' : 'passengers'} using your ${deal.primarySource} and ${deal.program} balances (${formatPoints(deal.totalAvailable)} available).`
+          : `Short by ${formatPoints((deal.points * pax) - deal.totalAvailable)} for ${pax} ${pax === 1 ? 'passenger' : 'passengers'} (${formatPoints(deal.totalAvailable)} available).`;
+
+        const links = buildAggregatorLinks(deal.origin, deal.destination, activeCell.iso);
+        const history = build12MonthHistory(deal);
+
+        document.getElementById('drawerBody').innerHTML = `
+          <div class="drawer-section">
+            <span class="text-sm-semibold">Check live availability (${activeCell.label})</span>
+            <div class="ext-links-inline">
+              ${links.map(l => `<a href="${l.url}" target="_blank" rel="noopener noreferrer" class="ext-link-pill">${l.name}</a>`).join('')}
+            </div>
+          </div>
+
+          <div class="drawer-section">
+            <div style="display: flex; align-items: center; justify-content: space-between;">
+              <span class="text-sm-semibold">CPP math &amp; transfer bonus impact</span>
+              <span class="status-cell ${getCppClass(effCpp)}">${effCpp.toFixed(2)}¢/pt</span>
+            </div>
+
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+              <span class="field-label">Passengers</span>
+              <div class="segmented-track" role="group" aria-label="Passenger count">
+                ${[1, 2, 3, 4].map(n => `
+                  <button type="button" class="segmented-option" data-dpax="${n}" aria-pressed="${pax === n ? 'true' : 'false'}">${n}</button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="formula-box">
+              (${formatCurrency(totalCash)} - ${formatCurrency(totalTaxes)}) / ${totalPts.toLocaleString('en-US')} pts = <strong>${effCpp.toFixed(2)}¢/pt</strong>
+              ${deal.bonusPct > 0 ? `<div class="text-sm text-muted" style="margin-top:4px;">Includes +${deal.bonusPct}% transfer bonus from ${deal.bestBonus.bank}.</div>` : ''}
+            </div>
+
+            <div class="text-sm" style="color: ${canCoverPax ? 'var(--sem-green-text)' : 'var(--sem-amber-text)'}; font-weight: 500;">
+              ${walletMsg}
+            </div>
+          </div>
+
+          ${deal.sweetSpot ? `
+            <div class="drawer-section">
+              <span class="text-sm-semibold">Sweet-spot award chart match</span>
+              <div class="sweetspot-note">
+                <div class="text-sm-semibold">${deal.sweetSpot.title}</div>
+                <div class="text-sm text-muted" style="margin-top: 2px;">${deal.sweetSpot.rule}</div>
+              </div>
+            </div>
+          ` : ''}
+
+          <div class="drawer-section">
+            <div style="display: flex; align-items: center; justify-content: space-between;">
+              <span class="text-sm-semibold">12-month historical baseline</span>
+              <div class="segmented-track" role="group" aria-label="Chart mode">
+                <button type="button" class="segmented-option" data-cmode="points" aria-pressed="${state.drawer.chartMode === 'points' ? 'true' : 'false'}">Points</button>
+                <button type="button" class="segmented-option" data-cmode="cash" aria-pressed="${state.drawer.chartMode === 'cash' ? 'true' : 'false'}">Cash</button>
+              </div>
+            </div>
+            <div class="chart-box">
+              <div id="chartTooltip" class="chart-tooltip">Hover any month to inspect</div>
+              ${renderHistoryChartSVG(history, deal, state.drawer.chartMode)}
+            </div>
+          </div>
+
+          <div class="drawer-section">
+            <div style="display: flex; align-items: center; justify-content: space-between;">
+              <span class="text-sm-semibold">Flexible date calendar matrix</span>
+              <div class="segmented-track" role="group" aria-label="Matrix range">
+                ${[3, 7, 14].map(r => `
+                  <button type="button" class="segmented-option" data-mrange="${r}" aria-pressed="${state.drawer.matrixRange === r ? 'true' : 'false'}">&plusmn;${r}d</button>
+                `).join('')}
+              </div>
+            </div>
+            <div class="matrix-grid">
+              ${matrixCells.map(c => `
+                <button type="button" class="matrix-cell ${c.tier} ${c.offset === activeCell.offset ? 'is-active' : ''}" data-moffset="${c.offset}">
+                  <span class="text-sm" style="font-size: 12px; opacity: 0.85;">${c.label}</span>
+                  <span class="text-sm-semibold tabular-nums">${(c.pts / 1000).toFixed(1).replace('.0', '')}k</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+
+        document.querySelectorAll('[data-dpax]').forEach(btn => {
+          btn.addEventListener('click', () => { state.drawer.pax = Number(btn.dataset.dpax); renderDrawerBody(deal); });
+        });
+        document.querySelectorAll('[data-cmode]').forEach(btn => {
+          btn.addEventListener('click', () => { state.drawer.chartMode = btn.dataset.cmode; renderDrawerBody(deal); });
+        });
+        document.querySelectorAll('[data-mrange]').forEach(btn => {
+          btn.addEventListener('click', () => { state.drawer.matrixRange = Number(btn.dataset.mrange); state.drawer.selectedDateOffset = 0; renderDrawerBody(deal); });
+        });
+        document.querySelectorAll('[data-moffset]').forEach(btn => {
+          btn.addEventListener('click', () => { state.drawer.selectedDateOffset = Number(btn.dataset.moffset); renderDrawerBody(deal); });
+        });
+
+        const tooltip = document.getElementById('chartTooltip');
+        document.querySelectorAll('.chart-dot').forEach(dot => {
+          dot.addEventListener('mouseenter', () => {
+            const h = history[Number(dot.dataset.idx)];
+            tooltip.textContent = `${h.month}: ${formatPoints(h.points)} · ${formatCurrency(h.cash)}`;
+          });
+        });
+      }
+
+      /* ------------------------------------------------------------------------
+         8. TAB 2: ROUTES (Leaflet Map, Nearby Airports, Release Countdowns)
+         ------------------------------------------------------------------------ */
+      function haversineMiles(lat1, lng1, lat2, lng2) {
+        const R = 3958.8;
+        const toRad = d => (d * Math.PI) / 180;
+        const dLat = toRad(lat2 - lat1);
+        const dLng = toRad(lng2 - lng1);
+        const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+        return 2 * R * Math.asin(Math.sqrt(a));
+      }
+
+      function buildGreatCirclePoints(a1, a2, steps = 60) {
+        const toRad = d => (d * Math.PI) / 180;
+        const toDeg = r => (r * 180) / Math.PI;
+        const lat1 = toRad(a1.lat), lon1 = toRad(a1.lng);
+        const lat2 = toRad(a2.lat), lon2 = toRad(a2.lng);
+        const d = 2 * Math.asin(Math.sqrt(
+          Math.sin((lat2 - lat1) / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin((lon2 - lon1) / 2) ** 2
+        ));
+        if (d === 0) return [[a1.lat, a1.lng], [a2.lat, a2.lng]];
+        const pts = [];
+        for (let i = 0; i <= steps; i++) {
+          const f = i / steps;
+          const A = Math.sin((1 - f) * d) / Math.sin(d);
+          const B = Math.sin(f * d) / Math.sin(d);
+          const x = A * Math.cos(lat1) * Math.cos(lon1) + B * Math.cos(lat2) * Math.cos(lon2);
+          const y = A * Math.cos(lat1) * Math.sin(lon1) + B * Math.cos(lat2) * Math.sin(lon2);
+          const z = A * Math.sin(lat1) + B * Math.sin(lat2);
+          pts.push([toDeg(Math.atan2(z, Math.sqrt(x * x + y * y))), toDeg(Math.atan2(y, x))]);
+        }
+        return pts;
+      }
+
+      function initMap() {
+        if (map) return;
+        map = L.map('routeMap', { center: [32, -25], zoom: 2, minZoom: 2, maxZoom: 18, worldCopyJump: true });
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+          attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+          subdomains: 'abcd',
+          maxZoom: 18
+        }).addTo(map);
+
+        AIRPORTS.forEach(ap => {
+          const marker = L.circleMarker([ap.lat, ap.lng], {
+            radius: 5.5,
+            fillColor: '#64748B',
+            color: '#FFFFFF',
+            weight: 1.5,
+            opacity: 1,
+            fillOpacity: 0.85
+          }).addTo(map);
+
+          marker.bindTooltip(`${ap.iata} · ${ap.city}`, { direction: 'top', offset: [0, -6], className: 'airport-label' });
+
+          marker.on('click', () => {
+            if (state.routeDraft.pickMode === 'departure') {
+              state.routeDraft.origin = ap.iata;
+              state.routeDraft.nearbyOrigins = [...(NEARBY_MAP[ap.iata] || [])];
+              state.routeDraft.pickMode = 'arrival';
+            } else {
+              state.routeDraft.destination = ap.iata;
+              state.routeDraft.nearbyDestinations = [...(NEARBY_MAP[ap.iata] || [])];
+              state.routeDraft.pickMode = 'departure';
+            }
+            updateRouteBuilderUI(true);
+          });
+
+          airportMarkers.set(ap.iata, marker);
+        });
+
+        updateRouteBuilderUI(true);
+      }
+
+      function updateRouteBuilderUI(fitMap) {
+        const d = state.routeDraft;
+        document.getElementById('modeDepartureBtn').setAttribute('aria-pressed', d.pickMode === 'departure' ? 'true' : 'false');
+        document.getElementById('modeArrivalBtn').setAttribute('aria-pressed', d.pickMode === 'arrival' ? 'true' : 'false');
+
+        const origAp = AIRPORT_MAP.get(d.origin);
+        const destAp = AIRPORT_MAP.get(d.destination);
+        document.getElementById('rbOriginInput').value = origAp ? `${origAp.iata} - ${origAp.city}` : d.origin;
+        document.getElementById('rbDestInput').value = destAp ? `${destAp.iata} - ${destAp.city}` : d.destination;
+
+        const origOptions = NEARBY_MAP[d.origin] || [];
+        const destOptions = NEARBY_MAP[d.destination] || [];
+        const nbContainer = document.getElementById('rbNearbyCheckboxes');
+
+        if (!d.includeNearby || (!origOptions.length && !destOptions.length)) {
+          nbContainer.innerHTML = `<span class="text-sm text-muted">${!d.includeNearby ? 'Nearby airport expansion disabled.' : 'No co-terminals mapped for this pair.'}</span>`;
+        } else {
+          nbContainer.innerHTML = `
+            ${origOptions.length ? `
+              <div class="checkbox-group">
+                <span class="text-sm-medium text-muted">Near ${d.origin}:</span>
+                ${origOptions.map(code => `
+                  <label class="checkbox-item">
+                    <input type="checkbox" data-nb-type="origin" value="${code}" ${d.nearbyOrigins.includes(code) ? 'checked' : ''}>
+                    <span class="tabular-nums">${code}</span>
+                  </label>
+                `).join('')}
+              </div>
+            ` : ''}
+            ${destOptions.length ? `
+              <div class="checkbox-group">
+                <span class="text-sm-medium text-muted">Near ${d.destination}:</span>
+                ${destOptions.map(code => `
+                  <label class="checkbox-item">
+                    <input type="checkbox" data-nb-type="dest" value="${code}" ${d.nearbyDestinations.includes(code) ? 'checked' : ''}>
+                    <span class="tabular-nums">${code}</span>
+                  </label>
+                `).join('')}
+              </div>
+            ` : ''}
+          `;
+
+          nbContainer.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+            cb.addEventListener('change', () => {
+              const key = cb.dataset.nbType === 'origin' ? 'nearbyOrigins' : 'nearbyDestinations';
+              if (cb.checked) {
+                if (!d[key].includes(cb.value)) d[key].push(cb.value);
+              } else {
+                d[key] = d[key].filter(c => c !== cb.value);
+              }
+              syncMapLayers(false);
+              renderDraftLinks();
+            });
+          });
+        }
+
+        renderDraftLinks();
+        syncMapLayers(fitMap);
+      }
+
+      function renderDraftLinks() {
+        const d = state.routeDraft;
+        const dt = document.getElementById('rbDepartDate').value;
+        const links = buildAggregatorLinks(
+          d.origin,
+          d.destination,
+          dt,
+          d.includeNearby ? d.nearbyOrigins : [],
+          d.includeNearby ? d.nearbyDestinations : []
+        );
+        document.getElementById('draftLinksInline').innerHTML = links.map(l => `
+          <a href="${l.url}" target="_blank" rel="noopener noreferrer" class="ext-link-pill">${l.name}</a>
+        `).join('');
+      }
+
+      function syncMapLayers(fitBounds) {
+        if (!map) return;
+        const d = state.routeDraft;
+        const activeOrigNb = d.includeNearby ? d.nearbyOrigins : [];
+        const activeDestNb = d.includeNearby ? d.nearbyDestinations : [];
+
+        airportMarkers.forEach((marker, code) => {
+          if (code === d.origin) {
+            marker.setStyle({ radius: 8, fillColor: '#0284C7', color: '#FFFFFF', weight: 2.5, fillOpacity: 1 });
+            marker.bringToFront();
+          } else if (code === d.destination) {
+            marker.setStyle({ radius: 8, fillColor: '#0F766E', color: '#FFFFFF', weight: 2.5, fillOpacity: 1 });
+            marker.bringToFront();
+          } else if (activeOrigNb.includes(code) || activeDestNb.includes(code)) {
+            marker.setStyle({ radius: 6.5, fillColor: '#38BDF8', color: '#FFFFFF', weight: 2, fillOpacity: 0.95 });
+            marker.bringToFront();
+          } else {
+            marker.setStyle({ radius: 5, fillColor: '#64748B', color: '#FFFFFF', weight: 1.5, fillOpacity: 0.75 });
+          }
+        });
+
+        if (routeArcLayer) { map.removeLayer(routeArcLayer); routeArcLayer = null; }
+        if (nearbyLinesLayer) { map.removeLayer(nearbyLinesLayer); nearbyLinesLayer = null; }
+
+        const origAp = AIRPORT_MAP.get(d.origin);
+        const destAp = AIRPORT_MAP.get(d.destination);
+
+        if (origAp && destAp && d.origin !== d.destination) {
+          const pts = buildGreatCirclePoints(origAp, destAp);
+          routeArcLayer = L.polyline(pts, { color: '#0284C7', weight: 2.5, opacity: 0.9 }).addTo(map);
+
+          const nbGroup = L.layerGroup();
+          activeOrigNb.forEach(c => {
+            const ap = AIRPORT_MAP.get(c);
+            if (ap) L.polyline([[origAp.lat, origAp.lng], [ap.lat, ap.lng]], { color: '#38BDF8', weight: 1.5, dashArray: '4,4' }).addTo(nbGroup);
+          });
+          activeDestNb.forEach(c => {
+            const ap = AIRPORT_MAP.get(c);
+            if (ap) L.polyline([[destAp.lat, destAp.lng], [ap.lat, ap.lng]], { color: '#34D399', weight: 1.5, dashArray: '4,4' }).addTo(nbGroup);
+          });
+          nearbyLinesLayer = nbGroup.addTo(map);
+
+          const miles = Math.round(haversineMiles(origAp.lat, origAp.lng, destAp.lat, destAp.lng));
+          document.getElementById('mapSelectionStatus').textContent = `Selected: ${origAp.iata} (${origAp.city}) to ${destAp.iata} (${destAp.city})`;
+          document.getElementById('mapDistanceStatus').textContent = `${miles.toLocaleString('en-US')} mi`;
+
+          if (fitBounds) {
+            map.fitBounds(routeArcLayer.getBounds(), { padding: [50, 50], maxZoom: 6 });
+          }
+        }
+      }
+
+      function computeReleaseWindow(targetIso, windowDays) {
+        const now = new Date();
+        now.setHours(0, 0, 0, 0);
+        const target = new Date(targetIso + 'T00:00:00');
+        const openDate = new Date(target);
+        openDate.setDate(target.getDate() - windowDays);
+        const diffDays = Math.ceil((openDate - now) / (1000 * 60 * 60 * 24));
+        if (diffDays <= 0) return { open: true, text: 'Open now' };
+        const dateStr = openDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        return { open: false, text: `Opens in ${diffDays}d (${dateStr})` };
+      }
+
+      function renderTrackedRoutes() {
+        const container = document.getElementById('trackedRoutesList');
+        document.getElementById('trackedRoutesSummary').textContent = `${state.routes.length} saved ${state.routes.length === 1 ? 'route' : 'routes'}`;
+        document.getElementById('routesCountDesktop').textContent = String(state.routes.length);
+        document.getElementById('routesCountMobile').textContent = String(state.routes.length);
+
+        if (!state.routes.length) {
+          container.innerHTML = `<div class="surface empty-state"><p class="text-body">No tracked routes yet. Use the map above to save your first route.</p></div>`;
+          return;
+        }
+
+        container.innerHTML = state.routes.map(r => {
+          const links = buildAggregatorLinks(r.origin, r.destination, r.targetDate, r.nearbyOrigins, r.nearbyDestinations);
+          const w330 = computeReleaseWindow(r.targetDate, 330);
+          const w355 = computeReleaseWindow(r.targetDate, 355);
+          const w360 = computeReleaseWindow(r.targetDate, 360);
+
+          const origLabel = r.nearbyOrigins && r.nearbyOrigins.length ? `${r.origin} (+${r.nearbyOrigins.join(', ')})` : r.origin;
+          const destLabel = r.nearbyDestinations && r.nearbyDestinations.length ? `${r.destination} (+${r.nearbyDestinations.join(', ')})` : r.destination;
+
+          return `
+            <article class="surface" style="padding: 18px 22px; display: flex; flex-direction: column; gap: 14px;">
+              <div style="display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px;">
+                <div>
+                  <h3 class="text-heading tabular-nums">${origLabel} &rarr; ${destLabel}</h3>
+                  <div class="text-sm text-muted tabular-nums" style="margin-top: 4px;">
+                    Target ${r.targetDate} · ${r.cabin} · Max ${formatPoints(r.maxPoints)} · Min ${Number(r.minCpp).toFixed(1)}¢/pt
+                  </div>
+                </div>
+                <div style="display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                  <label class="switch-label">
+                    <input type="checkbox" class="switch-input" data-route-alert-toggle="${r.id}" ${r.alertEnabled ? 'checked' : ''}>
+                    <span>Alerts</span>
+                  </label>
+                  <button type="button" class="btn-danger" data-remove-route="${r.id}">Delete</button>
+                </div>
+              </div>
+
+              <div class="release-grid">
+                <div>
+                  <div class="text-sm text-muted">AA / United (330d)</div>
+                  <div class="text-sm-semibold tabular-nums" style="color: ${w330.open ? 'var(--sem-green-text)' : 'var(--text-primary)'};">${w330.text}</div>
+                </div>
+                <div>
+                  <div class="text-sm text-muted">ANA / BA (355d)</div>
+                  <div class="text-sm-semibold tabular-nums" style="color: ${w355.open ? 'var(--sem-green-text)' : 'var(--text-primary)'};">${w355.text}</div>
+                </div>
+                <div>
+                  <div class="text-sm text-muted">Flying Blue (360d)</div>
+                  <div class="text-sm-semibold tabular-nums" style="color: ${w360.open ? 'var(--sem-green-text)' : 'var(--text-primary)'};">${w360.text}</div>
+                </div>
+              </div>
+
+              <div class="ext-links-inline">
+                ${links.map(l => `<a href="${l.url}" target="_blank" rel="noopener noreferrer" class="ext-link-pill">${l.name}</a>`).join('')}
+              </div>
+            </article>
+          `;
+        }).join('');
+      }
+
+      /* ------------------------------------------------------------------------
+         9. TAB 3: WALLET, BONUSES & DROP ALERTS INBOX
+         ------------------------------------------------------------------------ */
+      function renderWalletAndBonuses() {
+        const total = Object.values(state.wallet).reduce((a, b) => a + (Number(b) || 0), 0);
+        document.getElementById('walletTotalSummary').textContent = `Total balance: ${formatPoints(total)}`;
+
+        const walletEl = document.getElementById('walletCurrenciesList');
+        walletEl.innerHTML = Object.keys(state.wallet).map(prog => `
+          <div class="wallet-row">
+            <label for="wal-${prog.replace(/\s+/g, '')}" class="text-sm-medium">${prog}</label>
+            <input type="number" id="wal-${prog.replace(/\s+/g, '')}" data-wallet-prog="${prog}" class="control-input wallet-input tabular-nums" value="${state.wallet[prog]}" min="0" step="1000">
+          </div>
+        `).join('');
+
+        walletEl.querySelectorAll('[data-wallet-prog]').forEach(inp => {
+          inp.addEventListener('input', () => {
+            state.wallet[inp.dataset.walletProg] = Math.max(0, Number(inp.value) || 0);
+            const newTotal = Object.values(state.wallet).reduce((a, b) => a + (Number(b) || 0), 0);
+            document.getElementById('walletTotalSummary').textContent = `Total balance: ${formatPoints(newTotal)}`;
+          });
+        });
+
+        const bBody = document.getElementById('bonusesTableBody');
+        bBody.innerHTML = state.bonuses.map(b => `
+          <tr>
+            <td class="text-sm-medium">${b.bank} &rarr; ${b.partner}</td>
+            <td class="tabular-nums"><span class="status-cell ${b.active ? 'sem-green' : 'sem-neutral'}">+${b.percent}%</span></td>
+            <td class="text-sm text-muted tabular-nums">${b.expires}</td>
+            <td style="text-align: right;">
+              <input type="checkbox" class="switch-input" data-bonus-toggle="${b.id}" ${b.active ? 'checked' : ''} aria-label="Toggle bonus">
+            </td>
+          </tr>
+        `).join('');
+
+        bBody.querySelectorAll('[data-bonus-toggle]').forEach(cb => {
+          cb.addEventListener('change', async () => {
+            const b = state.bonuses.find(item => item.id === cb.dataset.bonusToggle);
+            if (!b) return;
+            b.active = cb.checked;
+            saveLocalState();
+            renderAll();
+            if (AwardRadarSync.isConnected()) {
+              try {
+                await AwardRadarSync.postAction('save_bonus', { bonus: b });
+                showToast('Bonus updated in Google Sheet.');
+              } catch (err) {
+                showToast('Saved locally. Sheet sync failed: ' + err.message);
+              }
+            }
+          });
+        });
+
+        const triggered = state.deals.map(evaluateDeal).filter(d => d.matchedRoute);
+        document.getElementById('alertsCountDesktop').textContent = String(triggered.length);
+        document.getElementById('alertsCountMobile').textContent = String(triggered.length);
+
+        const inboxEl = document.getElementById('alertsInboxList');
+        if (!triggered.length) {
+          inboxEl.innerHTML = `<div class="surface empty-state" style="padding: 36px 20px;"><p class="text-sm">No active deals currently trigger your tracked route thresholds.</p></div>`;
+        } else {
+          inboxEl.innerHTML = triggered.map(d => `
+            <div class="surface" style="padding: 16px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;">
+              <div>
+                <div class="text-body-semibold tabular-nums">${d.origin} &rarr; ${d.destination} · ${d.dates} (${d.cabin})</div>
+                <div class="text-sm text-muted tabular-nums" style="margin-top: 2px;">
+                  ${formatPoints(d.effectivePoints)} + ${formatCurrency(d.taxes)} via ${d.program} · Matches ${d.matchedRoute.origin} to ${d.matchedRoute.destination}
+                </div>
+              </div>
+              <div style="display: inline-flex; align-items: center; gap: 10px;">
+                <span class="status-cell ${getCppClass(d.cpp)}">${d.cpp.toFixed(2)}¢/pt</span>
+                <button type="button" class="btn-secondary" data-inspect-alert="${d.id}">Inspect deal</button>
+              </div>
+            </div>
+          `).join('');
+        }
+      }
+
+      /* ------------------------------------------------------------------------
+         10. TAB 4: TOOLS (Sync Panel, Calculator, Bookmarklet & Parser)
+         ------------------------------------------------------------------------ */
+      function renderToolsTab() {
+        document.getElementById('gasUrlInput').value = AwardRadarSync.getUrl();
+        document.getElementById('gasTokenInput').value = AwardRadarSync.getToken();
+        updateSyncStatusUI();
+
+        const sel = document.getElementById('calcBonusSelect');
+        const prevVal = sel.value || '0';
+        const activeBonuses = state.bonuses.filter(b => b.active);
+        sel.innerHTML = `<option value="0">No transfer bonus (0%)</option>` +
+          activeBonuses.map(b => `<option value="${b.percent}">${b.bank} -> ${b.partner} (+${b.percent}%)</option>`).join('');
+        sel.value = prevVal;
+        updateCalculator();
+
+        const baseUrl = window.location.href.split('?')[0].split('#')[0];
+        const bmCode = `javascript:(function(){var t=encodeURIComponent(document.title);var s=encodeURIComponent(window.getSelection().toString()||'');window.open('${baseUrl}?logDeal=1&title='+t+'&sel='+s,'_blank');})();`;
+        document.getElementById('bookmarkletAnchor').setAttribute('href', bmCode);
+      }
+
+      function updateCalculator() {
+        const cash = Math.max(0, Number(document.getElementById('calcCash').value) || 0);
+        const taxes = Math.max(0, Number(document.getElementById('calcTaxes').value) || 0);
+        const points = Math.max(1, Number(document.getElementById('calcPoints').value) || 1);
+        const pax = Math.max(1, Number(document.getElementById('calcPax').value) || 1);
+        const bonus = Math.max(0, Number(document.getElementById('calcBonusSelect').value) || 0);
+
+        const effPtsPerPax = Math.ceil(points / (1 + bonus / 100));
+        const totalPts = effPtsPerPax * pax;
+        const totalTaxes = taxes * pax;
+        const totalCash = cash * pax;
+        const cpp = (Math.max(0, totalCash - totalTaxes) / totalPts) * 100;
+
+        let verdict = 'Poor', cls = 'sem-red';
+        if (cpp >= 3.0) { verdict = 'Sweet spot'; cls = 'sem-green'; }
+        else if (cpp >= 2.0) { verdict = 'Strong'; cls = 'sem-blue'; }
+        else if (cpp >= 1.4) { verdict = 'Fair'; cls = 'sem-amber'; }
+
+        document.getElementById('calcCppHeadline').textContent = `${cpp.toFixed(2)}¢/pt`;
+        const badge = document.getElementById('calcVerdictBadge');
+        badge.textContent = verdict;
+        badge.className = `status-cell ${cls}`;
+        document.getElementById('calcDetailLine').textContent =
+          `Effective bank points: ${formatPoints(totalPts)} + ${formatCurrency(totalTaxes)} taxes vs ${formatCurrency(totalCash)} cash.`;
+      }
+
+      function parseDealSnippet(text) {
+        const upper = text.toUpperCase();
+        const routeMatch = upper.match(/\b([A-Z]{3})\s*(?:TO|->|-)\s*([A-Z]{3})\b/);
+        const ptsMatch = text.match(/(\d{1,3}(?:,\d{3})+|\d{4,6})\s*(?:pts|points|miles|avios)/i);
+        const taxMatch = text.match(/(?:taxes|fees|\+)\s*\$?(\d+(?:\.\d{1,2})?)/i);
+        const cashMatch = text.match(/(?:cash|fare)\s*\$?(\d{1,3}(?:,\d{3})*|\d+)/i);
+
+        let cabin = 'Business';
+        if (/economy/i.test(text)) cabin = 'Economy';
+        else if (/premium/i.test(text)) cabin = 'Premium Economy';
+        else if (/first/i.test(text)) cabin = 'First';
+
+        let program = 'Flying Blue';
+        if (/aeroplan/i.test(text)) program = 'Aeroplan';
+        else if (/virgin/i.test(text)) program = 'Virgin Atlantic';
+        else if (/iberia/i.test(text)) program = 'Iberia Plus';
+        else if (/aadvantage|american/i.test(text)) program = 'American AAdvantage';
+
+        document.getElementById('ldOrigin').value = routeMatch ? routeMatch[1] : 'DFW';
+        document.getElementById('ldDest').value = routeMatch ? routeMatch[2] : 'MXP';
+        document.getElementById('ldCabin').value = cabin;
+        document.getElementById('ldProgram').value = program;
+        if (ptsMatch) document.getElementById('ldPoints').value = ptsMatch[1].replace(/,/g, '');
+        if (taxMatch) document.getElementById('ldTaxes').value = taxMatch[1];
+        if (cashMatch) document.getElementById('ldCash').value = cashMatch[1].replace(/,/g, '');
+
+        openLogModal();
+      }
+
+      function openLogModal() {
+        document.getElementById('logDealBackdrop').hidden = false;
+        updateLogModalPreview();
+        document.getElementById('ldOrigin').focus();
+      }
+
+      function updateLogModalPreview() {
+        const cash = Number(document.getElementById('ldCash').value) || 0;
+        const taxes = Number(document.getElementById('ldTaxes').value) || 0;
+        const pts = Math.max(1, Number(document.getElementById('ldPoints').value) || 1);
+        const cpp = (Math.max(0, cash - taxes) / pts) * 100;
+        const el = document.getElementById('ldPreviewCpp');
+        el.textContent = `${cpp.toFixed(2)}¢/pt`;
+        el.className = `status-cell ${getCppClass(cpp)}`;
+      }
+
+      /* ------------------------------------------------------------------------
+         11. Navigation, Autocomplete & Event Binding
+         ------------------------------------------------------------------------ */
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+        closeDealDrawer();
+
+        document.querySelectorAll('.nav-tab').forEach(btn => {
+          btn.setAttribute('aria-selected', btn.dataset.tab === tabName ? 'true' : 'false');
+        });
+
+        document.getElementById('tabDeals').hidden = tabName !== 'deals';
+        document.getElementById('tabRoutes').hidden = tabName !== 'routes';
+        document.getElementById('tabWallet').hidden = tabName !== 'wallet';
+        document.getElementById('tabTools').hidden = tabName !== 'tools';
+
+        if (tabName === 'routes') {
+          initMap();
+          setTimeout(() => { if (map) { map.invalidateSize(); syncMapLayers(false); } }, 80);
+        } else if (tabName === 'wallet') {
+          renderWalletAndBonuses();
+        } else if (tabName === 'tools') {
+          renderToolsTab();
+        }
+      }
+
+      function renderAll() {
+        renderDealsTable();
+        renderTrackedRoutes();
+        renderWalletAndBonuses();
+        renderToolsTab();
+      }
+
+      function setupAutocomplete(inputId, listId, key) {
+        const input = document.getElementById(inputId);
+        const list = document.getElementById(listId);
+
+        function show(q) {
+          const term = q.trim().toLowerCase();
+          const matches = AIRPORTS.filter(a =>
+            a.iata.toLowerCase().includes(term) || a.city.toLowerCase().includes(term) || a.name.toLowerCase().includes(term)
+          ).slice(0, 8);
+          if (!matches.length) { list.hidden = true; return; }
+          list.innerHTML = matches.map(a => `
+            <div class="autocomplete-item" data-code="${a.iata}">
+              <span><strong class="tabular-nums">${a.iata}</strong> · ${a.city}</span>
+              <span class="text-sm text-muted">${a.name}</span>
+            </div>
+          `).join('');
+          list.hidden = false;
+        }
+
+        input.addEventListener('input', e => show(e.target.value));
+        input.addEventListener('focus', () => show(''));
+        list.addEventListener('mousedown', e => {
+          const item = e.target.closest('.autocomplete-item');
+          if (!item) return;
+          state.routeDraft[key] = item.dataset.code;
+          state.routeDraft[key === 'origin' ? 'nearbyOrigins' : 'nearbyDestinations'] = [...(NEARBY_MAP[item.dataset.code] || [])];
+          list.hidden = true;
+          updateRouteBuilderUI(true);
+        });
+        input.addEventListener('blur', () => setTimeout(() => { list.hidden = true; }, 150));
+      }
+
+      function bindEvents() {
+        // Navigation
+        document.querySelectorAll('.nav-tab').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+        document.getElementById('brandHomeLink').addEventListener('click', e => { e.preventDefault(); switchTab('deals'); });
+        document.getElementById('headerSyncPill').addEventListener('click', () => {
+          switchTab('tools');
+          document.getElementById('gasUrlInput').focus();
+        });
+
+        // Deals Filters
+        document.getElementById('filterOrigin').addEventListener('change', e => { state.filters.origin = e.target.value; renderDealsTable(); });
+        document.getElementById('filterProgram').addEventListener('change', e => { state.filters.program = e.target.value; renderDealsTable(); });
+        document.querySelectorAll('[data-cabin]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.filters.cabin = btn.dataset.cabin;
+            document.querySelectorAll('[data-cabin]').forEach(b => b.setAttribute('aria-pressed', b.dataset.cabin === state.filters.cabin ? 'true' : 'false'));
+            renderDealsTable();
+          });
+        });
+        document.getElementById('filterMinCpp').addEventListener('input', e => {
+          state.filters.minCpp = Number(e.target.value);
+          document.getElementById('minCppLabel').textContent = `Min CPP: ${state.filters.minCpp.toFixed(1)}¢`;
+          renderDealsTable();
+        });
+        document.getElementById('toggleAffordable').addEventListener('change', e => { state.filters.affordableOnly = e.target.checked; renderDealsTable(); });
+        document.getElementById('toggleBonuses').addEventListener('change', e => { state.filters.applyBonuses = e.target.checked; renderDealsTable(); });
+        document.getElementById('filterSearch').addEventListener('input', e => { state.filters.search = e.target.value; renderDealsTable(); });
+        document.getElementById('filterSort').addEventListener('change', e => { state.filters.sort = e.target.value; renderDealsTable(); });
+
+        function resetFilters() {
+          state.filters = { origin: 'ALL', program: 'ALL', cabin: 'ALL', minCpp: 1.0, affordableOnly: false, applyBonuses: true, search: '', sort: 'cpp_desc' };
+          document.getElementById('filterOrigin').value = 'ALL';
+          document.getElementById('filterProgram').value = 'ALL';
+          document.querySelectorAll('[data-cabin]').forEach(b => b.setAttribute('aria-pressed', b.dataset.cabin === 'ALL' ? 'true' : 'false'));
+          document.getElementById('filterMinCpp').value = '1.0';
+          document.getElementById('minCppLabel').textContent = 'Min CPP: 1.0¢';
+          document.getElementById('toggleAffordable').checked = false;
+          document.getElementById('toggleBonuses').checked = true;
+          document.getElementById('filterSearch').value = '';
+          document.getElementById('filterSort').value = 'cpp_desc';
+          renderDealsTable();
+        }
+        document.getElementById('resetFiltersBtn').addEventListener('click', resetFilters);
+        document.getElementById('emptyResetBtn').addEventListener('click', resetFilters);
+
+        document.getElementById('dealsTableBody').addEventListener('click', e => {
+          const row = e.target.closest('tr[data-deal-id]');
+          if (row) openDealDrawer(row.dataset.dealId);
+        });
+
+        // Drawer
+        document.getElementById('closeDrawerBtn').addEventListener('click', closeDealDrawer);
+        document.getElementById('drawerBackdrop').addEventListener('click', closeDealDrawer);
+
+        // Routes Tab
+        document.getElementById('modeDepartureBtn').addEventListener('click', () => { state.routeDraft.pickMode = 'departure'; updateRouteBuilderUI(false); });
+        document.getElementById('modeArrivalBtn').addEventListener('click', () => { state.routeDraft.pickMode = 'arrival'; updateRouteBuilderUI(false); });
+        document.getElementById('resetMapViewBtn').addEventListener('click', () => { if (map) map.setView([32, -25], 2); });
+        document.getElementById('swapAirportsBtn').addEventListener('click', () => {
+          const tmp = state.routeDraft.origin;
+          const tmpNb = state.routeDraft.nearbyOrigins;
+          state.routeDraft.origin = state.routeDraft.destination;
+          state.routeDraft.nearbyOrigins = state.routeDraft.nearbyDestinations;
+          state.routeDraft.destination = tmp;
+          state.routeDraft.nearbyDestinations = tmpNb;
+          updateRouteBuilderUI(true);
+        });
+        document.getElementById('rbIncludeNearby').addEventListener('change', e => {
+          state.routeDraft.includeNearby = e.target.checked;
+          updateRouteBuilderUI(false);
+        });
+        document.getElementById('rbDepartDate').addEventListener('change', renderDraftLinks);
+
+        setupAutocomplete('rbOriginInput', 'rbOriginList', 'origin');
+        setupAutocomplete('rbDestInput', 'rbDestList', 'destination');
+
+        document.getElementById('routeBuilderForm').addEventListener('submit', async e => {
+          e.preventDefault();
+          const d = state.routeDraft;
+          const newRoute = {
+            id: 'rt-' + Date.now(),
+            origin: d.origin,
+            destination: d.destination,
+            nearbyOrigins: d.includeNearby ? [...d.nearbyOrigins] : [],
+            nearbyDestinations: d.includeNearby ? [...d.nearbyDestinations] : [],
+            cabin: document.getElementById('rbCabin').value,
+            maxPoints: Number(document.getElementById('rbMaxPoints').value) || 70000,
+            minCpp: Number(document.getElementById('rbMinCpp').value) || 2.0,
+            targetDate: document.getElementById('rbDepartDate').value,
+            alertEnabled: document.getElementById('rbAlertEnabled').checked
+          };
+          state.routes.unshift(newRoute);
+          saveLocalState();
+          renderAll();
+
+          if (AwardRadarSync.isConnected()) {
+            try {
+              await AwardRadarSync.postAction('save_route', {
+                route: {
+                  ...newRoute,
+                  nearbyOrigins: AwardRadarSync.arrayToCsv(newRoute.nearbyOrigins),
+                  nearbyDestinations: AwardRadarSync.arrayToCsv(newRoute.nearbyDestinations)
+                }
+              });
+              showToast(`Saved ${newRoute.origin} to ${newRoute.destination} and synced to Sheet.`);
+            } catch (err) {
+              showToast('Route saved locally. Sheet sync failed: ' + err.message);
+            }
+          } else {
+            showToast(`Saved route ${newRoute.origin} to ${newRoute.destination}.`);
+          }
+        });
+
+        document.getElementById('trackedRoutesList').addEventListener('click', async e => {
+          const rem = e.target.closest('[data-remove-route]');
+          if (rem) {
+            const id = rem.dataset.removeRoute;
+            state.routes = state.routes.filter(r => r.id !== id);
+            saveLocalState();
+            renderAll();
+            if (AwardRadarSync.isConnected()) {
+              try {
+                await AwardRadarSync.postAction('delete_route', { id });
+                showToast('Route deleted from Google Sheet.');
+              } catch (err) {
+                showToast('Deleted locally. Sheet sync failed: ' + err.message);
+              }
+            }
+          }
+        });
+
+        document.getElementById('trackedRoutesList').addEventListener('change', async e => {
+          const toggle = e.target.closest('[data-route-alert-toggle]');
+          if (toggle) {
+            const r = state.routes.find(item => item.id === toggle.dataset.routeAlertToggle);
+            if (!r) return;
+            r.alertEnabled = toggle.checked;
+            saveLocalState();
+            renderAll();
+            if (AwardRadarSync.isConnected()) {
+              try {
+                await AwardRadarSync.postAction('save_route', {
+                  route: {
+                    ...r,
+                    nearbyOrigins: AwardRadarSync.arrayToCsv(r.nearbyOrigins),
+                    nearbyDestinations: AwardRadarSync.arrayToCsv(r.nearbyDestinations)
+                  }
+                });
+                showToast('Route alert setting synced to Sheet.');
+              } catch (err) {
+                showToast('Updated locally. Sheet sync failed: ' + err.message);
+              }
+            }
+          }
+        });
+
+        // Wallet & Bonuses Tab
+        document.getElementById('saveWalletBtn').addEventListener('click', async () => {
+          saveLocalState();
+          renderDealsTable();
+          if (AwardRadarSync.isConnected()) {
+            try {
+              await AwardRadarSync.postAction('save_wallet', { wallet: state.wallet });
+              showToast('Wallet balances synced to Google Sheet.');
+            } catch (err) {
+              showToast('Wallet saved locally. Sheet sync failed: ' + err.message);
+            }
+          } else {
+            showToast('Wallet balances saved locally.');
+          }
+        });
+
+        document.getElementById('addBonusForm').addEventListener('submit', async e => {
+          e.preventDefault();
+          const newBonus = {
+            id: 'b-' + Date.now(),
+            bank: document.getElementById('abFrom').value,
+            partner: document.getElementById('abTo').value,
+            percent: Number(document.getElementById('abPercent').value) || 20,
+            expires: '2027-01-31',
+            active: true
+          };
+          state.bonuses.unshift(newBonus);
+          saveLocalState();
+          renderAll();
+          if (AwardRadarSync.isConnected()) {
+            try {
+              await AwardRadarSync.postAction('save_bonus', { bonus: newBonus });
+              showToast('Transfer bonus synced to Google Sheet.');
+            } catch (err) {
+              showToast('Bonus saved locally. Sheet sync failed: ' + err.message);
+            }
+          } else {
+            showToast('Transfer bonus added.');
+          }
+        });
+
+        document.getElementById('alertsInboxList').addEventListener('click', e => {
+          const btn = e.target.closest('[data-inspect-alert]');
+          if (btn) openDealDrawer(btn.dataset.inspectAlert);
+        });
+
+        document.getElementById('testNotifBtn').addEventListener('click', () => {
+          if ('Notification' in window && Notification.permission === 'granted') {
+            new Notification('AwardRadar Drop Alert', { body: 'DFW to MXP Business hit your target threshold.' });
+          } else if ('Notification' in window && Notification.permission !== 'denied') {
+            Notification.requestPermission().then(p => {
+              if (p === 'granted') new Notification('AwardRadar Drop Alert', { body: 'Browser notifications enabled.' });
+              else showToast('Browser notifications blocked. Using in-app toasts.');
+            });
+          } else {
+            showToast('Drop alert test: DFW to MXP Business hit your 70,000 pts budget.');
+          }
+        });
+
+        document.getElementById('copyDigestBtn').addEventListener('click', () => {
+          const triggered = state.deals.map(evaluateDeal).filter(d => d.matchedRoute);
+          const digest = triggered.length
+            ? triggered.map(d => `${d.origin}->${d.destination} (${d.dates}) ${d.cabin}: ${formatPoints(d.effectivePoints)} + ${formatCurrency(d.taxes)} (${d.cpp.toFixed(2)}c/pt)`).join('\n')
+            : 'No triggered drop alerts currently.';
+          copyToClipboard(digest, 'Alert digest copied to clipboard.');
+        });
+
+        // Tools Tab: Apps Script Sync Panel
+        document.getElementById('toggleTokenVisBtn').addEventListener('click', () => {
+          const inp = document.getElementById('gasTokenInput');
+          const btn = document.getElementById('toggleTokenVisBtn');
+          if (inp.type === 'password') {
+            inp.type = 'text';
+            btn.textContent = 'Hide';
+          } else {
+            inp.type = 'password';
+            btn.textContent = 'Show';
+          }
+        });
+
+        document.getElementById('saveConnectBtn').addEventListener('click', async () => {
+          const url = document.getElementById('gasUrlInput').value.trim();
+          const token = document.getElementById('gasTokenInput').value.trim();
+          if (!url) {
+            showToast('Enter your Apps Script Web App /exec URL first.');
+            return;
+          }
+          AwardRadarSync.setConfig(url, token);
+          try {
+            const data = await AwardRadarSync.fetchLive();
+            applyRemotePayload(data);
+            showToast('Connected and synced with AwardRadar DB.');
+          } catch (err) {
+            showToast('Connection failed: ' + err.message);
+          }
+        });
+
+        document.getElementById('pullSheetBtn').addEventListener('click', async () => {
+          if (!AwardRadarSync.isConnected()) {
+            showToast('Save & Connect your Apps Script URL first.');
+            return;
+          }
+          try {
+            const data = await AwardRadarSync.fetchLive();
+            applyRemotePayload(data);
+            showToast('Pulled latest data from Google Sheet.');
+          } catch (err) {
+            showToast('Pull failed: ' + err.message);
+          }
+        });
+
+        document.getElementById('runGmailSyncBtn').addEventListener('click', async () => {
+          if (!AwardRadarSync.isConnected()) {
+            showToast('Save & Connect your Apps Script URL first.');
+            return;
+          }
+          try {
+            const res = await AwardRadarSync.postAction('trigger_sync');
+            if (res && res.data) {
+              applyRemotePayload(AwardRadarSync.normalizePayload(res.data));
+            }
+            showToast(`Gmail sync complete (${res && res.addedCount ? res.addedCount : 0} new deals).`);
+          } catch (err) {
+            showToast('Gmail sync failed: ' + err.message);
+          }
+        });
+
+        document.getElementById('disconnectSyncBtn').addEventListener('click', () => {
+          AwardRadarSync.disconnect();
+          document.getElementById('gasUrlInput').value = '';
+          document.getElementById('gasTokenInput').value = '';
+          showToast('Disconnected. Running in Local Only mode.');
+        });
+
+        // Tools Tab: Calculator & Bookmarklet
+        ['calcCash', 'calcTaxes', 'calcPoints', 'calcPax', 'calcBonusSelect'].forEach(id => {
+          document.getElementById(id).addEventListener('input', updateCalculator);
+          document.getElementById(id).addEventListener('change', updateCalculator);
+        });
+
+        document.getElementById('copyBookmarkletBtn').addEventListener('click', () => {
+          copyToClipboard(document.getElementById('bookmarkletAnchor').getAttribute('href'), 'Bookmarklet code copied.');
+        });
+
+        document.getElementById('parsePasteBtn').addEventListener('click', () => {
+          const raw = document.getElementById('quickPasteInput').value.trim();
+          if (!raw) { showToast('Paste a flight snippet first.'); return; }
+          parseDealSnippet(raw);
+        });
+
+        document.getElementById('resetDemoDataBtn').addEventListener('click', () => resetToDefaults(true));
+
+        // Log Deal Modal
+        const modal = document.getElementById('logDealBackdrop');
+        document.getElementById('openLogModalBtn').addEventListener('click', openLogModal);
+        document.getElementById('closeLogModalBtn').addEventListener('click', () => { modal.hidden = true; });
+        document.getElementById('cancelLogModalBtn').addEventListener('click', () => { modal.hidden = true; });
+        modal.addEventListener('click', e => { if (e.target === modal) modal.hidden = true; });
+        ['ldPoints', 'ldTaxes', 'ldCash'].forEach(id => document.getElementById(id).addEventListener('input', updateLogModalPreview));
+
+        document.getElementById('logDealForm').addEventListener('submit', async e => {
+          e.preventDefault();
+          const pts = Number(document.getElementById('ldPoints').value) || 50000;
+          const taxes = Number(document.getElementById('ldTaxes').value) || 0;
+          const cashPrice = Number(document.getElementById('ldCash').value) || 0;
+          const cpp = pts > 0 ? Number((((cashPrice - taxes) / pts) * 100).toFixed(2)) : 0;
+
+          const newDeal = {
+            id: 'deal-' + Date.now(),
+            origin: document.getElementById('ldOrigin').value.trim().toUpperCase(),
+            destination: document.getElementById('ldDest').value.trim().toUpperCase(),
+            airline: document.getElementById('ldAirline').value.trim(),
+            program: document.getElementById('ldProgram').value,
+            cabin: document.getElementById('ldCabin').value,
+            points: pts,
+            taxes,
+            cashPrice,
+            cpp,
+            dates: document.getElementById('ldDate').value.trim(),
+            seats: Number(document.getElementById('ldSeats').value) || 2,
+            source: 'Manual',
+            url: '',
+            createdAt: new Date().toISOString(),
+            avg12mPoints: Math.round((pts * 1.2) / 500) * 500
+          };
+
+          state.deals.unshift(newDeal);
+          saveLocalState();
+          modal.hidden = true;
+          document.getElementById('logDealForm').reset();
+          switchTab('deals');
+          renderAll();
+          openDealDrawer(newDeal.id);
+
+          if (AwardRadarSync.isConnected()) {
+            try {
+              await AwardRadarSync.postAction('add_deal', { deal: newDeal });
+              showToast(`Logged ${newDeal.origin} to ${newDeal.destination} and synced to Sheet.`);
+            } catch (err) {
+              showToast('Logged locally. Sheet sync failed: ' + err.message);
+            }
+          } else {
+            showToast(`Logged ${newDeal.origin} to ${newDeal.destination} deal.`);
+          }
+        });
+
+        document.addEventListener('keydown', e => {
+          if (e.key === 'Escape') {
+            if (!modal.hidden) modal.hidden = true;
+            closeDealDrawer();
+          }
+        });
+      }
+
+      /* ------------------------------------------------------------------------
+         12. Boot Sequence
+         ------------------------------------------------------------------------ */
+      async function boot() {
+        loadLocalState();
+        bindEvents();
+        renderAll();
+
+        // Check URL params for 1-Click Deal Logger Bookmarklet
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('logDeal') === '1') {
+          const combined = `${params.get('title') || ''} ${params.get('sel') || ''}`.trim();
+          if (combined) parseDealSnippet(combined);
+          else openLogModal();
+        }
+
+        // Hydrate from Apps Script if configured, else silently try ./data/deals.json
+        if (AwardRadarSync.isConnected()) {
+          try {
+            const liveData = await AwardRadarSync.fetchLive();
+            applyRemotePayload(liveData);
+          } catch (err) {
+            showToast('Could not reach Apps Script on boot. Showing cached data.');
+          }
+        } else {
+          const staticData = await AwardRadarSync.fetchStaticFallback();
+          if (staticData) applyRemotePayload(staticData);
+        }
+      }
+
+      boot();
+    })();
+  </script>
+</body>
+</html>
