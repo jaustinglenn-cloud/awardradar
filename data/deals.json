@@ -1,6 +1,24 @@
 {
-  "updatedAt": "2026-12-04T11:40:56.553Z",
+  "updatedAt": "2026-12-04T12:41:05.425Z",
   "deals": [
+    {
+      "id": "gmail-1a240a1f0f000179",
+      "origin": "HNL",
+      "destination": "TYO",
+      "airline": "ANA",
+      "program": "Air Canada Aeroplan",
+      "cabin": "First",
+      "points": 90000,
+      "taxes": 55,
+      "cashPrice": 6500,
+      "cpp": 7.16,
+      "dates": "2027-10-25T00:00:00.000Z",
+      "seats": 2,
+      "source": "Tim at Roame",
+      "url": "https://eot.roame.travel/f/a/w1IZru2Tggz2IRcMuy6gzA~~/AAAHURA~/gLzs6_tYp_hZuvdRcytvXEnFFqRtxbar3Ir16USdOWlyNUXGwACpwOHlJavl",
+      "createdAt": "2026-12-04T12:40:07.496Z",
+      "notes": "💮 Japan Only! 90K pts+ ANA & JAL First Class to Tokyo"
+    },
     {
       "id": "gmail-1a240d654eda8f34",
       "origin": "SYD",
