@@ -1,6 +1,24 @@
 {
-  "updatedAt": "2026-12-06T22:40:24.230Z",
+  "updatedAt": "2026-12-07T12:41:21.780Z",
   "deals": [
+    {
+      "id": "gmail-1a2503cbf0d2bc76",
+      "origin": "DOH",
+      "destination": "JFK",
+      "airline": "Qatar Airways",
+      "program": "Qatar Airways",
+      "cabin": "Business",
+      "points": 60900,
+      "taxes": 55,
+      "cashPrice": 3200,
+      "cpp": 5.16,
+      "dates": "2027-01-28T00:00:00.000Z",
+      "seats": 2,
+      "source": "Tim at Roame",
+      "url": "",
+      "createdAt": "2026-12-07T12:40:18.395Z",
+      "notes": "🚀 Qsuites Only! Only 69K+ pts to fly Qatar Airways Qsuites"
+    },
     {
       "id": "gmail-1a24d51ac60bf9af",
       "origin": "LAX",
