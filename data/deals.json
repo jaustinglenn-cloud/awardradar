@@ -1,6 +1,24 @@
 {
-  "updatedAt": "2026-12-14T18:41:13.488Z",
+  "updatedAt": "2026-12-15T00:41:02.253Z",
   "deals": [
+    {
+      "id": "gmail-1a276f00efc49968",
+      "origin": "LAX",
+      "destination": "PAR",
+      "airline": "Air France",
+      "program": "Flying Blue",
+      "cabin": "Business",
+      "points": 60000,
+      "taxes": 55,
+      "cashPrice": 3200,
+      "cpp": 5.24,
+      "dates": "2026-12-30T00:00:00.000Z",
+      "seats": 2,
+      "source": "Tim at Roame",
+      "url": "",
+      "createdAt": "2026-12-15T00:40:12.637Z",
+      "notes": "☕️ New transfer bonus and Paris ONLY deal drop! Only 45K+ pts for Air France business class"
+    },
     {
       "id": "gmail-1a275c387b8b9c7c",
       "origin": "JFK",
